@@ -1,0 +1,9 @@
+[
+  {
+    "uri": "ipfs://REPLACE/metadata.json",
+    "issuer": "PSA",
+    "certificate": "00000000",
+    "valueUsdc": 60,
+    "tier": "common"
+  }
+]

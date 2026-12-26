@@ -1,0 +1,8 @@
+node_modules
+out
+cache
+.env
+deployments/progress-*.json
+web/dist
+web/public/deployment.local.json
+cards/cards.json
