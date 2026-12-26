@@ -54,8 +54,8 @@ export async function make({ scene, cam, W, H, C, V, canvas, image, phys, add, r
       + (u > 11.9 && u < 14.9 ? `<div class="fine" style="font-size:29px;bottom:36px;opacity:${seg(u, 11.9, 12.4) * (1 - seg(u, 14.5, 14.8))}">Planned collections. Not bought yet, and not partners of InkGacha.</div>` : '')
       + (u > 15.9 && u < 19 ? `<div class="say" style="${mid}top:84px;font-size:172px;opacity:${seg(u, 15.95, 16.15)}"><b>${count}M</b> GACHA</div>` : '')
       + say(u, 17, 19, 'already burned.', `${mid}top:280px;font-size:104px;`)
-      + say(u, 19.7, 25, 'Machine opens soon.', `${mid}top:566px;font-size:140px;`)
-      + say(u, 20.4, 25, 'Take a seat at <b>inkgacha.fund</b>', `${mid}top:780px;font-size:62px;`)
+      + say(u, 19.7, 25, 'The machine is <b>open.</b>', `${mid}top:566px;font-size:132px;`)
+      + say(u, 20.4, 25, 'Turn the crank at <b>inkgacha.fund</b>', `${mid}top:780px;font-size:62px;`)
       + (u > 20.6 ? `<div class="fine" style="opacity:${seg(u, 20.8, 21.4)}">Contracts are not audited. A seat can cost its whole deposit, and a pack is a game of chance.</div>` : '');
     const flash = Math.max(...[2.75, 15, 19].map((x) => (u >= x ? Math.exp(-(u - x) * 9) * 0.5 : 0)));
     if (flash > 0.01) txt.insertAdjacentHTML('beforeend', `<div style="position:absolute;inset:0;background:#fff;opacity:${flash}"></div>`);
