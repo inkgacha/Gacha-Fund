@@ -565,7 +565,7 @@ function Burn({ x }: { x: Ctx }) {
 // --------------------------------------------------------------------- rules
 
 function Rules({ s, d }: { s: State | null; d: Deployment | null }) {
-  const pack = s ? usd(s.packPrice) : '$75.00';
+  const pack = s ? usd(s.packPrice) : '$15.00';
   return (
     <article className="rules">
       <h1>The rules, <span>as the contracts enforce them.</span></h1>

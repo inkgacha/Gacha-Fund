@@ -10,7 +10,7 @@ InkGacha is a separate project. It is not run by or connected to gacha.fund.
 
 1. There are 256 seats. A holder names a price, must sell to anyone who pays it, and pays 5% of it per week from a deposit.
 2. 80% of that fee and 8% of seat resales (98% of first sales) fill the pot.
-3. When the pot holds 75 USDC, anyone can call `pull()` and the pot buys one pack.
+3. When the pot holds the price of a pack (15 USDC since 26 December 2026, 75 before), anyone can call `pull()` and the pot buys one pack.
 4. Seat holders can buy the card. The price drops up to 15%, by time (12 hours) and by seats held.
 5. After 12 hours, and until 24 hours, anyone can sell the card back to the machine for 85%.
 6. Card money buys the coin and burns it. The coin's creator fees go to seats in ETH.
@@ -30,7 +30,7 @@ A seat whose deposit runs out goes to a 30-minute falling-price auction.
 | Cards | tokenized graded cards | `InkSlab` cards, each with an Ink NFT locked behind it in `NftLocker` |
 
 Pricing, purchases and sell-backs were compared with the original vault's bytecode over 1,000 random runs and matched. Not compared: the exact second an offer expires.
-The seat contract is Takeover's `UnifiedGridManagerV22`, unchanged. The 20 USDC starting seat price is our choice. If all 256 seats sell at it, the pot gets about 5,018 USDC, enough for 66 packs, so stock enough cards.
+The seat contract is Takeover's `UnifiedGridManagerV22`, unchanged. The 20 USDC starting seat price is our choice. If all 256 seats sell at it, the pot gets about 5,018 USDC, enough for about 330 packs at 15 USDC, so stock enough cards.
 
 ## What the owner can do
 
