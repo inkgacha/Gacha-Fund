@@ -104,7 +104,6 @@ export function App() {
       </main>
       <footer>
         <p>InkGacha runs on Ink. Its contracts have not been audited. A seat can cost you its whole deposit, and a pack is a game of chance.</p>
-        <p>Seats by the open-source Takeover grid, cards by the open-source Slab Cash machine, coin on Hookit, randomness from drand. InkGacha is not connected to gacha.fund.</p>
       </footer>
       <div className="notes" role="status" aria-live="polite">
         {note && <p className={note.bad ? 'note bad' : 'note'}>{note.text}<button onClick={() => setNote(null)} aria-label="Close message">Close</button></p>}
