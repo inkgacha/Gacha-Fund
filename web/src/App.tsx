@@ -178,6 +178,7 @@ function Home(x: Ctx & { failed: boolean }) {
 function Machine({ x, picked, toggle }: { x: Ctx; picked: number[]; toggle: (id: number) => void }) {
   const { s } = x;
   const ready = s.pot >= s.packPrice;
+  const out = !s.closed && s.stock === 0; // the contract would only send the money back to the pot
   const pct = Math.min(100, Number((s.pot * 1000n) / s.packPrice) / 10);
   const [clock, setClock] = useState(Date.now());
   useEffect(() => { if (!s.pending) return; const t = setInterval(() => setClock(Date.now()), 1000); return () => clearInterval(t); }, [s.pending]);
@@ -214,14 +215,15 @@ function Machine({ x, picked, toggle }: { x: Ctx; picked: number[]; toggle: (id:
         <li><i className="cap falling" />price falling</li>
       </ul>
       <div className="panel">
-        <div className={x.busy === 'pull' ? 'dial turning' : ready && !s.pending && !s.closed ? 'dial ready' : 'dial'} aria-hidden="true"><i /></div>
+        <div className={x.busy === 'pull' ? 'dial turning' : ready && !s.pending && !s.closed && !out ? 'dial ready' : 'dial'} aria-hidden="true"><i /></div>
         <div className="pot">
           <p className="amount"><b>{usd(s.pot)}</b> {s.pot >= s.packPrice * 2n ? `is enough for ${s.pot / s.packPrice} packs` : `of ${usd(s.packPrice)} for a pack`}</p>
           <div className="gauge" role="meter" aria-label="Pot" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pct)}><i style={{ width: `${pct}%` }} /></div>
+          {!s.closed && <p className="small">{out ? 'Every card is out. The pot waits for the next ones.' : `${s.stock} ${s.stock === 1 ? 'card' : 'cards'} in the machine.`}</p>}
           {s.inSeats >= 100_000n && <p className="small">{usd(s.inSeats)} more in fees not collected yet. <Act x={x} k="collect" className="link" onClick={collect}>Collect it</Act></p>}
         </div>
         {s.pending ? <Act x={x} k="open" className="button big" disabled={wait > 0} onClick={open}>{wait > 0 ? `Capsule rolling, ${wait} s` : 'Open the capsule'}</Act>
-          : <Act x={x} k="pull" className="button big" disabled={!ready || s.closed} onClick={pull}>{s.closed ? 'Machine closed' : ready ? 'Turn the crank' : `${usd(s.packPrice - s.pot)} to go`}</Act>}
+          : <Act x={x} k="pull" className="button big" disabled={!ready || s.closed || out} onClick={pull}>{s.closed ? 'Machine closed' : out ? 'Out of cards' : ready ? 'Turn the crank' : `${usd(s.packPrice - s.pot)} to go`}</Act>}
       </div>
     </div>
   );

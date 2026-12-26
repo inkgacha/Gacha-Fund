@@ -46,7 +46,7 @@ export type Seat = { id: number; holder: Address | null; price: bigint; ask: big
 export type Card = { id: bigint; value: bigint; tier: number; offer: bigint; expiry: number; opensAt: number; uri: string; yourPrice: bigint | null; locked: boolean };
 export type OwnCard = { id: bigint; uri: string; locked: boolean };
 export type State = {
-  now: number; seats: Seat[]; pot: bigint; inSeats: bigint; packPrice: bigint; percent: bigint; grace: number; offerLength: number; closed: boolean;
+  now: number; seats: Seat[]; pot: bigint; inSeats: bigint; packPrice: bigint; percent: bigint; grace: number; offerLength: number; closed: boolean; stock: number;
   cards: Card[]; pending: { id: bigint; round: bigint } | null;
   toBurn: bigint; burned: bigint; lastBurnAt: number; maxPerBurn: bigint; ethToBurn: bigint; maxEthPerBurn: bigint; coin: Address | null; ethToSeats: bigint;
   you: { usdc: bigint; eth: bigint; yieldEth: bigint; cards: OwnCard[] } | null;
@@ -119,6 +119,7 @@ export async function readState(c: Client, d: Deployment, you: Address | null): 
         { address: d.grid, abi: gridAbi, functionName: 'totalYield', args: [GRID] },
         { address: d.slabs, abi: slabsAbi, functionName: 'balanceOf', args: [d.vault] },
         { address: d.burner, abi: burnerAbi, functionName: 'maxEthPerBurn' },
+        { address: d.slabs, abi: slabsAbi, functionName: 'balanceOf', args: [d.machine] },
         { address: d.grid, abi: gridAbi, functionName: 'pendingFees', args: [GRID, d.vault] },
         { address: MULTICALL, abi: balanceAbi, functionName: 'getEthBalance', args: [d.vault] },
         { address: MULTICALL, abi: balanceAbi, functionName: 'getEthBalance', args: [d.burner] },
@@ -131,7 +132,7 @@ export async function readState(c: Client, d: Deployment, you: Address | null): 
       cardsOf(c, d, you),
     ]) : null,
   ]);
-  const [pot, taxRevenue, config, closed, grace, toBurn, lastRequest, burned, lastBurnAt, maxPerBurn, atBurner, coin, waiting, totalYield, held, maxEthPerBurn, vaultFees, vaultEth, burnerEth] = main;
+  const [pot, taxRevenue, config, closed, grace, toBurn, lastRequest, burned, lastBurnAt, maxPerBurn, atBurner, coin, waiting, totalYield, held, maxEthPerBurn, stock, vaultFees, vaultEth, burnerEth] = main;
 
   const seats = seatRows.map((row, id) => viewSeat(row, id, now));
   const inSeats = seats.reduce((sum, seat) => sum + (seat.tax * 8n) / 10n, 0n);
@@ -176,7 +177,7 @@ export async function readState(c: Client, d: Deployment, you: Address | null): 
   // Fees still sitting at Hookit are collected by the claim itself, so they count as yours already.
   const mine = BigInt(seats.filter((t) => you && t.holder?.toLowerCase() === you.toLowerCase()).length);
   return {
-    now, seats, pot: pot + taxRevenue, inSeats, packPrice: config.usdcPullPrice, percent: config.buybackPercentage, grace: Number(grace), offerLength: Number(config.buybackExpiry), closed,
+    now, seats, pot: pot + taxRevenue, inSeats, packPrice: config.usdcPullPrice, percent: config.buybackPercentage, grace: Number(grace), offerLength: Number(config.buybackExpiry), closed, stock: Number(stock),
     cards: cards.sort((x, y) => y.expiry - x.expiry), pending, toBurn: toBurn + atBurner, ethToBurn, maxEthPerBurn, burned: dead > burned ? dead : burned, lastBurnAt: Number(lastBurnAt), maxPerBurn,
     coin: coin === ZERO ? null : coin, ethToSeats: totalYield + waiting, you: extra && { usdc: extra[0], eth: extra[1], yieldEth: extra[2] + (waiting * mine) / BigInt(SEATS), cards: extra[3] },
   };

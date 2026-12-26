@@ -9,9 +9,11 @@ import { Capsules, studio } from '../web/src/capsules.ts';
 import coinUrl from '../art/coin.svg';
 import iconUrl from '../web/public/icon.svg';
 import dela from '../web/node_modules/@fontsource/dela-gothic-one/files/dela-gothic-one-latin-400-normal.woff2';
+import * as update from './update.js';
 import zen from '../web/node_modules/@fontsource/zen-kaku-gothic-new/files/zen-kaku-gothic-new-latin-700-normal.woff2';
 
 const CLEAN = /clean(-?[\d.]+)?$/.exec(window.DIR || ''); // --dir clean draws the pictures without words, clean0.25 also moves them sideways
+const UPDATE = /update$/.test(window.DIR || ''); // --dir update draws the first-cards update instead
 const W = innerWidth, H = innerHeight;
 const C = { violet: '#6b35e0', night: '#1a0a45', red: '#e2341f', deep: '#a51f12', yolk: '#f4c22b', paper: '#fbf7ff', ink: '#120b22' };
 const HOLD = ['#2f7de0', '#1fae7c', '#ff8a2b', '#8a5bff', '#ff6fa3', '#19b5c9'];
@@ -169,7 +171,9 @@ window.ready = (async () => {
   const tag = (t, a, b, v, label, dx = 0, dy = 0, size = 46) => { if (t < a || t > b) return ''; const [x, y] = project(v), s = back(seg(t, a, a + 0.45)) * (1 - ease(seg(t, b - 0.2, b))); return `<div class="tag" style="left:${x + dx}px;top:${y + dy}px;font-size:${size}px;transform:translate(-50%,-100%) scale(${Math.max(0, s)}) rotate(-3deg)">${label}</div>`; };
 
   const q0 = new THREE.Quaternion(), tmp = new THREE.Color(), dot = new THREE.Matrix4(), tint = new THREE.Color();
-  tick = (t) => {
+  const extraScene = UPDATE && await update.make({ scene, cam, W, H, C, V, canvas, image, phys, add, rbox, backTex, seg, ease, out, back, mix, say, project, txt });
+  tick = (u) => {
+    const t = UPDATE ? update.clock(u) : u;
     const k = at(t); const shake = 0.05 * Math.exp(-Math.max(0, t - 6) * 5) * (t > 6 ? 1 : 0) + 0.03 * Math.exp(-Math.max(0, t - 25) * 6) * (t > 25 ? 1 : 0);
     cam.position.copy(k.p).add(V(Math.sin(t * 0.9) * 0.05 + Math.sin(t * 71) * shake, Math.cos(t * 0.7) * 0.04 + Math.cos(t * 83) * shake, 0)); cam.lookAt(k.q); cam.fov = k.f; cam.setViewOffset(W, H, -(k.s ?? 0) * W - (Number(CLEAN?.[1]) || 0) * W, 0, W, H); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
     const last = t >= 41, inPool = t >= 36 && !last;
@@ -252,6 +256,7 @@ window.ready = (async () => {
     txt.insertAdjacentHTML('beforeend', flash > 0.01 ? `<div style="position:absolute;inset:0;background:#fff;opacity:${flash}"></div>` : '');
     txt.style.opacity = 1; renderer.domElement.style.filter = t > 45.4 ? `brightness(${1 - seg(t, 45.4, 46)})` : ''; if (t > 45.4) txt.style.opacity = 1 - seg(t, 45.4, 46);
     if (CLEAN) { txt.innerHTML = ''; vig.style.display = 'none'; }
+    if (UPDATE) { hero.visible = card.visible = false; if (u >= 2.75 && u < 15) { glow.intensity = 0; machine.visible = seats.group.visible = false; } extra.group.position.set(0, 2, u < 15 ? -14 : 0); extraScene(u); }
     composer.render();
   };
 })();

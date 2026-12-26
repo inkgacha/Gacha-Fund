@@ -105,7 +105,7 @@ export function createDemo() {
       const now = clock();
       const view = seats.map((s, id) => viewSeat({ ...s, holder: s.holder === ME ? you ?? PREVIEW.testAccount! : s.holder }, id, now));
       return {
-        now, seats: view, pot, inSeats: view.reduce((n, s) => n + (s.tax * 8n) / 10n, 0n), packPrice: PACK, percent: 85n, grace: 12 * HOUR, offerLength: 24 * HOUR, closed: false,
+        now, seats: view, pot, inSeats: view.reduce((n, s) => n + (s.tax * 8n) / 10n, 0n), packPrice: PACK, percent: 85n, grace: 12 * HOUR, offerLength: 24 * HOUR, closed: false, stock: 24,
         cards: cards.map((c) => ({
           id: c.id, value: c.value, tier: c.tier, offer: offer(c.value), expiry: c.landed + 24 * HOUR, opensAt: c.landed + 12 * HOUR, uri: '', yourPrice: you && mine() ? price(c) : null, locked: true,
         })).sort((x, y) => y.expiry - x.expiry),

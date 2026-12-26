@@ -50,7 +50,7 @@ const expected = odds.reduce((s, o, i) => s + o * mean[i], 0);
 const highest = parseUnits((Math.max(...cards.map((c) => c.valueUsdc)) * Number(SETTINGS.buybackPercent) / 100).toFixed(6), 6);
 const cash = await read({ address: d.usdc, abi: parseAbi(['function balanceOf(address) view returns (uint256)']) }, 'balanceOf', [d.machine]);
 for (const c of cards) console.log(`  ${c.tier.padEnd(10)} ${String(c.valueUsdc).padStart(8)} USDC  ${c.name}${c.locked ? '  (locked already)' : ''}`);
-console.log(`${cards.length} cards. A pack costs ${SETTINGS.packPrice} USDC and holds ${expected.toFixed(2)} USDC of cards on average.`);
+console.log(`${cards.length} cards. A pack costs ${formatUnits((await read(machine, 'machineConfig')).usdcPullPrice, 6)} USDC and holds ${expected.toFixed(2)} USDC of cards on average.`);
 if (missing.length) console.log(`No ${missing.join(', ')} cards: a pull that lands there is refunded to the pot.`);
 console.log(`Machine cash ${formatUnits(cash, 6)} USDC; the biggest single buyback is ${formatUnits(highest, 6)} USDC.`);
 if (cash < highest) console.log(`Send at least ${formatUnits(highest - cash, 6)} USDC to the machine ${d.machine}. It stays closed until then.`);
