@@ -88,7 +88,7 @@ export function App() {
   return (
     <>
       <a className="skip" href="#main">Skip to content</a>
-      {demo && <p className="testbar preview"><b>Preview.</b> Nothing is on Ink yet, all of this is pretend. Any INKGACHA for sale is fake.</p>}
+      {demo && <p className="testbar preview"><b>Preview.</b> InkGacha is not open yet, all of this is pretend. Any INKGACHA for sale is fake.</p>}
       {d?.chainId === 31337 && <p className="testbar">Local test chain. USDC, coin and cards here are pretend.</p>}
       <header className="top">
         <a className="brand" href="#/"><img src="./icon.svg" alt="" width="34" height="34" />InkGacha</a>
