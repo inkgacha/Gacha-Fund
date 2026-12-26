@@ -28,10 +28,15 @@ export function App() {
 
   useEffect(() => { loadDeployment().then(setD); }, []);
   useEffect(() => {
-    const f = () => { setPage(location.hash); if (location.hash === '#/rules' || location.hash === '#/') scrollTo(0, 0); };
+    const f = () => { setPage(location.hash); if (location.hash === '#/rules' || location.hash === '#/') scrollTo({ top: 0, behavior: 'instant' }); };
     addEventListener('hashchange', f);
     return () => removeEventListener('hashchange', f);
   }, []);
+  // Menu links point at sections that may not be on the page yet when the link is clicked.
+  const ready = d === null || !!s;
+  useEffect(() => {
+    if (ready && /^#[a-z]+$/.test(page)) document.getElementById(page.slice(1))?.scrollIntoView();
+  }, [page, ready]);
   const refresh = useCallback(async () => {
     if (!client || !d) return;
     try { setS(await readState(client, d, you?.address ?? null)); setFailed(false); } catch (e) { console.error(e); setFailed(true); }
@@ -113,8 +118,43 @@ function WalletDialog({ list, pick, close }: { list: Found[]; pick: (w: Found) =
   );
 }
 
+/** Shown until the contracts exist: the same machine, switched off, with what each part will do. */
 function NotLive() {
-  return <section className="message"><h1>The machine is built. <span>It is not plugged in yet.</span></h1><p>InkGacha has no contracts on Ink so far, so there is nothing to buy here. If anyone offers you an InkGacha seat or coin today, it is not from here.</p><a className="button" href="#/rules">Read the rules</a></section>;
+  return (
+    <>
+      <section className="hero">
+        <div className="lead">
+          <h1>The machine is built. <span>It is not plugged in yet.</span></h1>
+          <p>InkGacha has no contracts on Ink so far, so there is nothing to buy here. If anyone offers you an InkGacha seat or coin today, it is not from here.</p>
+          <div className="ticket" id="seats">
+            <h2>Seats</h2>
+            <p>There are 256, one for each capsule in the window. The first sale of a seat costs 20 USDC. After that you name your own price, and anyone who pays it takes the seat.</p>
+            <p>Holding a seat costs 5% of your price a week. In return you can buy the cards, and you earn a share of the coin's swap fees in ETH.</p>
+            <a className="button" href="#/rules">Read the rules</a>
+          </div>
+        </div>
+        <div className="machine off">
+          <div className="window" role="img" aria-label="The machine's window with 256 unsold capsules">
+            {Array.from({ length: 256 }, (_, i) => <i key={i} className="cap" style={{ '--r': `${(i * 47) % 90 - 45}deg` } as never} />)}
+          </div>
+          <div className="panel">
+            <div className="dial" aria-hidden="true"><i /></div>
+            <div className="pot"><p className="amount"><b>$75</b> buys a pack</p><p className="small">Seat sales and weekly fees fill the pot. When it holds enough, anyone can turn the crank.</p></div>
+          </div>
+        </div>
+      </section>
+      <section className="cards" id="cards">
+        <div className="head"><h2>Five tiers of cards</h2><p>Each pack holds one card. Its price starts near full value and drops up to 15% over 12 hours. Only seat holders can buy it. The blots are stand-ins; no cards are loaded yet.</p></div>
+        <div className="tray tiers">{TIERS.map((t, i) => <article className="card" key={t}><Blot id={BigInt(i * 7 + 3)} tier={i} /><h3>{t}</h3><p className="small">{ODDS[i]}% of packs</p></article>)}</div>
+      </section>
+      <section className="burn" id="burn">
+        <div>
+          <h2>Card money buys the coin. <span>Then the coin is gone.</span></h2>
+          <p>Every USDC from a sold card will buy INKGACHA and send it to an address nobody can use. The coin has not launched, so any INKGACHA you see for sale today is fake.</p>
+        </div>
+      </section>
+    </>
+  );
 }
 function Loading({ failed, retry }: { failed: boolean; retry: () => void }) {
   return <section className="message">{failed ? <><h1>Ink is not answering.</h1><p>The site reads everything from the chain and could not reach it.</p><button className="button" onClick={retry}>Try again</button></> : <p>Reading the machine from Ink</p>}</section>;

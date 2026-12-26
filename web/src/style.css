@@ -106,4 +106,9 @@ dialog { border: 3px solid var(--sumi); border-radius: 10px; background: var(--p
   .row > span { width: 100%; }
   .line { grid-template-columns: 1fr 1fr; gap: .1rem 1rem; } .tray { padding: .8rem; } th, td { padding: .45rem; }
 }
+.tiers { grid-template-columns: repeat(5, 1fr); gap: 1rem; }
+.off { filter: saturate(.72); }
+.ticket a.button { justify-self: start; }
+@media (max-width: 960px) { .tiers { grid-template-columns: repeat(3, 1fr); } }
+@media (max-width: 600px) { .tiers { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .7rem; } .tiers h3 { font-size: .95rem; } .tiers .card:last-child { grid-column: 1 / -1; justify-self: center; width: calc(50% - .35rem); } }
 @media (prefers-reduced-motion: reduce) { *, ::before { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
