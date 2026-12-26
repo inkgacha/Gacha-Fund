@@ -33,4 +33,10 @@ if (!yes) {
 const hash = await w.writeContract(request);
 const receipt = await pub.waitForTransactionReceipt({ hash });
 if (receipt.status !== 'success') throw new Error(`Launch failed: ${hash}`);
-console.log(`Launched: ${await pub.readContract({ address: d.coinDesk, abi: abiOf('HookitYield'), functionName: 'coin' })}`);
+// Some RPC nodes lag behind the receipt, so ask until the coin shows up.
+let coin;
+for (let i = 0; i < 20 && !(coin > 0n); i++) {
+  if (i) await new Promise((r) => setTimeout(r, 1000));
+  coin = BigInt(await pub.readContract({ address: d.coinDesk, abi: abiOf('HookitYield'), functionName: 'coin' }));
+}
+console.log(`Launched: 0x${coin.toString(16).padStart(40, '0')}  ${hash}`);

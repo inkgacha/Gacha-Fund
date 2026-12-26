@@ -89,6 +89,7 @@ export function App() {
     <>
       <a className="skip" href="#main">Skip to content</a>
       {demo && <p className="testbar preview"><b>Preview.</b> InkGacha is not open yet, all of this is pretend. Any INKGACHA for sale is fake.</p>}
+      {!demo && s?.closed && <p className="testbar preview"><b>No cards yet.</b> The machine stays closed until they are loaded. Seats already cost their weekly fee.</p>}
       {d?.chainId === 31337 && <p className="testbar">Local test chain. USDC, coin and cards here are pretend.</p>}
       <header className="top">
         <a className="brand" href="#/"><img src="./icon.svg" alt="" width="34" height="34" />InkGacha</a>
@@ -322,7 +323,7 @@ function Cards({ x }: { x: Ctx }) {
     <section className="cards" id="cards">
       <div className="head"><h2>In the tray</h2><p>Only seat holders can buy these. The price starts near full value and drops for {span(s.grace)}; more seats start you lower. After that, anyone can sell the card back to the machine.</p></div>
       {s.cards.length ? <div className="tray">{s.cards.map((c) => <CardView key={String(c.id)} x={x} c={c} />)}</div>
-        : <p className="empty">The tray is empty. The next card lands here when someone turns the crank.</p>}
+        : <p className="empty">{s.closed ? 'No cards are loaded yet, so the crank does not turn. Seat money waits in the pot.' : 'The tray is empty. The next card lands here when someone turns the crank.'}</p>}
     </section>
   );
 }
