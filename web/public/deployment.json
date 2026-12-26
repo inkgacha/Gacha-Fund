@@ -14,5 +14,6 @@
   "hookitRouter": "0x163e77A0Ac77dC88c918527038feac6E8AEB80E8",
   "hookitFactory": "0x8098eD381d8145682618Eb2de779dB0d06d4050a",
   "usdcBridgeId": 3,
-  "block": 64773821
+  "block": 64773821,
+  "locker": "0x77cb9e18feb53d47d6104e429cde727669be2a01"
 }
