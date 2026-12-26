@@ -49,15 +49,19 @@ try {
   const state = async () => [await pub.readContract({ ...machine, functionName: 'isClosed' }), await pub.readContract({ ...slabs, functionName: 'balanceOf', args: [d.machine] })];
   fs.writeFileSync(D, JSON.stringify(d));
   run('locker');
+  run('price', '1'); // cheaper than a buyback, so the machine needs cash of its own
   run('stock');
   const [closed, loaded] = await state();
   if (!closed || loaded !== BigInt(cards.length)) throw new Error('Expected all cards in a closed machine without cash');
   const slot = keccak256(encodeAbiParameters([{ type: 'address' }, { type: 'uint256' }], [d.machine, 9n]));
-  await test.setStorageAt({ address: d.usdc, index: slot, value: numberToHex(310_000_000n, { size: 32 }) });
+  const dear = Math.max(...cards.map((c) => c.valueUsdc)) * 0.85 > 15;
+  if (dear) await test.setStorageAt({ address: d.usdc, index: slot, value: numberToHex(310_000_000n, { size: 32 }) });
   run('price', '15');
   run('stock');
   if ((await state())[0]) throw new Error('Expected an open machine');
-  console.log(`Everything passed on a copy of Ink: ${cards.length} NFTs locked, cards loaded, machine open.`);
+  const crank = await pub.waitForTransactionReceipt({ hash: await as('0x4444444444444444444444444444444444444444', d.vault, artifact('GachaVault').abi, 'pull', []) });
+  if (crank.status !== 'success') throw new Error('The crank does not turn');
+  console.log(`Everything passed on a copy of Ink: ${cards.length} NFTs locked, cards loaded, machine open, crank turned.`);
   code = 0;
 } catch (e) {
   console.error(e.message);

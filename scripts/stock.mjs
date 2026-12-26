@@ -49,11 +49,14 @@ const missing = TIERS.filter((_, i) => mean[i] === 0);
 const expected = odds.reduce((s, o, i) => s + o * mean[i], 0);
 const highest = parseUnits((Math.max(...cards.map((c) => c.valueUsdc)) * Number(SETTINGS.buybackPercent) / 100).toFixed(6), 6);
 const cash = await read({ address: d.usdc, abi: parseAbi(['function balanceOf(address) view returns (uint256)']) }, 'balanceOf', [d.machine]);
+const price = (await read(machine, 'machineConfig')).usdcPullPrice;
+// A card can be sold back once per pack, so a pack that costs more than any buyback always pays for it.
+const covered = cash >= highest || price >= highest;
 for (const c of cards) console.log(`  ${c.tier.padEnd(10)} ${String(c.valueUsdc).padStart(8)} USDC  ${c.name}${c.locked ? '  (locked already)' : ''}`);
-console.log(`${cards.length} cards. A pack costs ${formatUnits((await read(machine, 'machineConfig')).usdcPullPrice, 6)} USDC and holds ${expected.toFixed(2)} USDC of cards on average.`);
+console.log(`${cards.length} cards. A pack costs ${formatUnits(price, 6)} USDC and holds ${expected.toFixed(2)} USDC of cards on average.`);
 if (missing.length) console.log(`No ${missing.join(', ')} cards: a pull that lands there is refunded to the pot.`);
 console.log(`Machine cash ${formatUnits(cash, 6)} USDC; the biggest single buyback is ${formatUnits(highest, 6)} USDC.`);
-if (cash < highest) console.log(`Send at least ${formatUnits(highest - cash, 6)} USDC to the machine ${d.machine}. It stays closed until then.`);
+if (!covered) console.log(`Send at least ${formatUnits(highest - cash, 6)} USDC to the machine ${d.machine}. It stays closed until then.`);
 if (!yes) {
   console.log('\nNothing sent. Run again with --yes:  npm run stock -- --yes');
   process.exit(0);
@@ -90,5 +93,5 @@ if (load.length) {
   if (!(await read(slabs, 'isApprovedForAll', [me, d.machine]))) await write({ ...slabs, functionName: 'setApprovalForAll', args: [d.machine, true] }, 'let the machine take cards');
   await write({ ...machine, functionName: 'deposit', args: [load] }, `load ${load.length} cards into the machine`);
 }
-if (cash < highest) console.log('The machine stays closed: not enough cash for its biggest buyback.');
+if (!covered) console.log('The machine stays closed: not enough cash for its biggest buyback.');
 else if (await read(machine, 'isClosed')) await write({ ...machine, functionName: 'setClosed', args: [false] }, 'open the machine');

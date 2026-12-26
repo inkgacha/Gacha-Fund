@@ -67,7 +67,7 @@ Until `web/public/deployment.json` exists, the published site is a preview: `web
 3. `npm run launch -- --yes` launches the coin on Hookit (0.0005 ETH plus gas).
 4. `npm run locker -- --yes` deploys the NFT locker. It has no owner and no way to take an NFT out except by handing in its card.
 5. Send the prize NFTs to the deploy wallet. Copy `cards/cards.example.json` to `cards/cards.json`, list them with their values in USDC, then `npm run stock -- --yes`. It makes one card per NFT, locks the NFT behind it and loads the card. It can be run again if it stops halfway.
-6. Send USDC to the machine address: at least 85% of the highest card value. Run `npm run stock -- --yes` again to open the machine. `npm run price -- 15 --yes` changes what a pack costs, for example when the cards are cheap.
+6. If 85% of the highest card value is more than a pack costs, send that much USDC to the machine address. Run `npm run stock -- --yes` again to open the machine. `npm run price -- 15 --yes` changes what a pack costs, for example when the cards are cheap.
 7. `npm run pictures` saves the NFT pictures with the site, because public IPFS gateways refuse visitors.
 8. Commit `web/public` and push. GitHub Actions publishes the site to inkgacha.fund.
 9. Optional: `npm run keeper` opens packs, collects fees and burns. Anyone can also do these from the site.

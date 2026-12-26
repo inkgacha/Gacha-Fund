@@ -576,7 +576,7 @@ function Rules({ s, d }: { s: State | null; d: Deployment | null }) {
       <h2>The pot</h2>
       <p>Of the weekly seat fee, 80% goes to the pot and 20% to the treasury. When the pot holds {pack}, any wallet can turn the crank and buy one pack with it. You pay only gas and get no claim on the card.</p>
       <h2>The draw</h2>
-      <p>Which card comes out depends on a random number that drand, a public randomness network, publishes about 30 seconds after the crank turns. The contract checks drand's signature itself, so nobody who opens the capsule can change the outcome. If a tier is empty, the pack price goes back to the pot.</p>
+      <p>Which card comes out depends on a random number that drand, a public randomness network, publishes about 30 seconds after the crank turns. The contract checks drand's signature itself, so nobody who opens the capsule can change the outcome. If a tier is empty, the pack price goes back to the pot. The first cards, loaded on 26 December 2026, were all Common.</p>
       <table><caption>Pack odds</caption><thead><tr><th>Tier</th><th>Chance</th></tr></thead><tbody>{TIERS.map((t, i) => <tr key={t}><td>{t}</td><td>{ODDS[i]}%</td></tr>)}</tbody></table>
       <h2>Cards</h2>
       {d && !d.locker && <p><b>Not live yet:</b> the NFT locker described here is built and tested, but it is not on Ink yet, and no cards are loaded.</p>}
