@@ -55,6 +55,8 @@ npm run rehearse  # full run against live Ink state; sends nothing
 
 The bundled Foundry is for Windows. Elsewhere, install Foundry and have `forge` on PATH.
 
+Until `web/public/deployment.json` exists, the published site is a preview: `web/src/demo.ts` plays the same rules in the browser with pretend money and sends nothing.
+
 ## Go live
 
 1. Copy `.env.example` to `.env`; add a key with a little ETH on Ink. Never commit `.env`.

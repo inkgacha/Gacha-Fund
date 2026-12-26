@@ -4,7 +4,7 @@
   font-variant-numeric: tabular-nums;
 }
 * { box-sizing: border-box; }
-html { scroll-behavior: smooth; scroll-padding-top: 1.5rem; }
+html { scroll-behavior: smooth; scroll-padding-top: 4rem; }
 body { margin: 0; background: linear-gradient(var(--tile) 2px, transparent 2px) 0 0 / 84px 84px, linear-gradient(90deg, var(--tile) 2px, transparent 2px) 0 0 / 84px 84px, var(--wall); }
 #root { min-height: 100vh; display: flex; flex-direction: column; } main { flex: 1; }
 h1, h2, h3, .brand { font-family: 'Dela Gothic One', sans-serif; font-weight: 400; line-height: 1.12; letter-spacing: -0.01em; margin: 0; text-wrap: balance; }
@@ -22,6 +22,7 @@ button:disabled { cursor: not-allowed; }
 .skip { position: absolute; left: -99rem; } .skip:focus { left: 1rem; top: 1rem; background: var(--panel); padding: .5rem 1rem; z-index: 9; }
 .testbar { max-width: none; background: var(--sumi); color: var(--panel); text-align: center; font-size: .85rem; padding: .3rem 1rem; }
 
+.preview { position: sticky; top: 0; z-index: 4; background: var(--yolk); color: var(--sumi); }
 .top { display: flex; align-items: center; gap: 2rem; padding: 1.1rem clamp(1rem, 4vw, 4rem); }
 .brand { display: flex; align-items: center; gap: .6rem; font-size: 1.25rem; text-decoration: none; }
 .top nav { display: flex; gap: 1.5rem; margin-left: auto; }
@@ -106,9 +107,5 @@ dialog { border: 3px solid var(--sumi); border-radius: 10px; background: var(--p
   .row > span { width: 100%; }
   .line { grid-template-columns: 1fr 1fr; gap: .1rem 1rem; } .tray { padding: .8rem; } th, td { padding: .45rem; }
 }
-.tiers { grid-template-columns: repeat(5, 1fr); gap: 1rem; }
-.off { filter: saturate(.72); }
-.ticket a.button { justify-self: start; }
-@media (max-width: 960px) { .tiers { grid-template-columns: repeat(3, 1fr); } }
-@media (max-width: 600px) { .tiers { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .7rem; } .tiers h3 { font-size: .95rem; } .tiers .card:last-child { grid-column: 1 / -1; justify-self: center; width: calc(50% - .35rem); } }
+@media (max-width: 600px) { html { scroll-padding-top: 5rem; } }
 @media (prefers-reduced-motion: reduce) { *, ::before { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }

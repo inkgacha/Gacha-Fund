@@ -5,10 +5,11 @@ import {
   type Call, type Card, type Deployment, type Found, GRID, ODDS, type Seat, type Session, type State, TIERS, approve, chainOf, clientOf, connect,
   drandSignature, explain, loadDeployment, readState, roundTime, wallets, write,
 } from './chain';
+import { type Demo, PREVIEW, createDemo } from './demo';
 import { coins, ether, short, span, units, usd } from './format';
 
 type Run = (key: string, steps: (say: (s: string) => void) => Promise<void>) => Promise<boolean>;
-type Ctx = { d: Deployment; s: State; you: Session | null; busy: string | null; step: string; run: Run; send: (c: Call) => Promise<unknown>; allow: (to: `0x${string}`, n: bigint) => Promise<void>; ask: () => void };
+type Ctx = { d: Deployment; s: State; you: Session | null; busy: string | null; step: string; preview: boolean; run: Run; send: (c: Call) => Promise<unknown>; allow: (to: `0x${string}`, n: bigint) => Promise<void>; ask: () => void };
 
 const HOLDER_COLORS = ['#2f6fb5', '#2c8f6b', '#e98225', '#6a4bc4', '#dd6b94', '#5d7480'];
 const holderColor = (a: string) => HOLDER_COLORS[Number((BigInt(a) * 2654435761n >> 24n) % BigInt(HOLDER_COLORS.length))];
@@ -24,23 +25,28 @@ export function App() {
   const [step, setStep] = useState('');
   const [note, setNote] = useState<{ bad: boolean; text: string } | null>(null);
   const [page, setPage] = useState(location.hash);
+  const [demo, setDemo] = useState<Demo | null>(null);
   const client = useMemo(() => (d ? clientOf(d) : null), [d]);
 
-  useEffect(() => { loadDeployment().then(setD); }, []);
+  const load = useCallback(() => {
+    loadDeployment().then((found) => { if (!found) setDemo(createDemo()); setD(found ?? PREVIEW); setFailed(false); }, () => setFailed(true));
+  }, []);
+  useEffect(load, [load]);
   useEffect(() => {
     const f = () => { setPage(location.hash); if (location.hash === '#/rules' || location.hash === '#/') scrollTo({ top: 0, behavior: 'instant' }); };
     addEventListener('hashchange', f);
     return () => removeEventListener('hashchange', f);
   }, []);
   // Menu links point at sections that may not be on the page yet when the link is clicked.
-  const ready = d === null || !!s;
+  const ready = !!s;
   useEffect(() => {
     if (ready && /^#[a-z]+$/.test(page)) document.getElementById(page.slice(1))?.scrollIntoView();
   }, [page, ready]);
   const refresh = useCallback(async () => {
     if (!client || !d) return;
+    if (demo) return setS(demo.read(you?.address ?? null));
     try { setS(await readState(client, d, you?.address ?? null)); setFailed(false); } catch (e) { console.error(e); setFailed(true); }
-  }, [client, d, you]);
+  }, [client, d, you, demo]);
   useEffect(() => {
     refresh();
     const t = setInterval(() => { if (!document.hidden) refresh(); }, 12_000);
@@ -74,13 +80,15 @@ export function App() {
   };
   const ctx: Ctx | null = d && s && client ? {
     d, s, you, busy, step, run, ask: () => setChoosing(true),
-    send: (c) => write(client, d, you!, c), allow: (to, n) => approve(client, d, you!, to, n),
+    preview: !!demo,
+    send: (c) => (demo ? demo.send(c) : write(client, d, you!, c)), allow: async (to, n) => { if (!demo) await approve(client, d, you!, to, n); },
   } : null;
   const rules = page === '#/rules';
 
   return (
     <>
       <a className="skip" href="#main">Skip to content</a>
+      {demo && <p className="testbar preview"><b>Preview.</b> Nothing is on Ink yet, all of this is pretend. Any INKGACHA for sale is fake.</p>}
       {d?.chainId === 31337 && <p className="testbar">Local test chain. USDC, coin and cards here are pretend.</p>}
       <header className="top">
         <a className="brand" href="#/"><img src="./icon.svg" alt="" width="34" height="34" />InkGacha</a>
@@ -91,7 +99,7 @@ export function App() {
           : d && <button className="wallet" onClick={() => setChoosing(true)}>Connect wallet</button>}
       </header>
       <main id="main">
-        {rules ? <Rules s={s} d={d ?? null} /> : d === null ? <NotLive /> : !ctx ? <Loading failed={failed} retry={refresh} /> : <Home {...ctx} failed={failed} />}
+        {rules ? <Rules s={s} d={demo ? null : d ?? null} /> : !ctx ? <Loading failed={failed} retry={d ? refresh : load} /> : <Home {...ctx} failed={failed} />}
       </main>
       <footer>
         <p>InkGacha runs on Ink. Its contracts have not been audited. A seat can cost you its whole deposit, and a pack is a game of chance.</p>
@@ -118,44 +126,6 @@ function WalletDialog({ list, pick, close }: { list: Found[]; pick: (w: Found) =
   );
 }
 
-/** Shown until the contracts exist: the same machine, switched off, with what each part will do. */
-function NotLive() {
-  return (
-    <>
-      <section className="hero">
-        <div className="lead">
-          <h1>The machine is built. <span>It is not plugged in yet.</span></h1>
-          <p>InkGacha has no contracts on Ink so far, so there is nothing to buy here. If anyone offers you an InkGacha seat or coin today, it is not from here.</p>
-          <div className="ticket" id="seats">
-            <h2>Seats</h2>
-            <p>There are 256, one for each capsule in the window. The first sale of a seat costs 20 USDC. After that you name your own price, and anyone who pays it takes the seat.</p>
-            <p>Holding a seat costs 5% of your price a week. In return you can buy the cards, and you earn a share of the coin's swap fees in ETH.</p>
-            <a className="button" href="#/rules">Read the rules</a>
-          </div>
-        </div>
-        <div className="machine off">
-          <div className="window" role="img" aria-label="The machine's window with 256 unsold capsules">
-            {Array.from({ length: 256 }, (_, i) => <i key={i} className="cap" style={{ '--r': `${(i * 47) % 90 - 45}deg` } as never} />)}
-          </div>
-          <div className="panel">
-            <div className="dial" aria-hidden="true"><i /></div>
-            <div className="pot"><p className="amount"><b>$75</b> buys a pack</p><p className="small">Seat sales and weekly fees fill the pot. When it holds enough, anyone can turn the crank.</p></div>
-          </div>
-        </div>
-      </section>
-      <section className="cards" id="cards">
-        <div className="head"><h2>Five tiers of cards</h2><p>Each pack holds one card. Its price starts near full value and drops up to 15% over 12 hours. Only seat holders can buy it. The blots are stand-ins; no cards are loaded yet.</p></div>
-        <div className="tray tiers">{TIERS.map((t, i) => <article className="card" key={t}><Blot id={BigInt(i * 7 + 3)} tier={i} /><h3>{t}</h3><p className="small">{ODDS[i]}% of packs</p></article>)}</div>
-      </section>
-      <section className="burn" id="burn">
-        <div>
-          <h2>Card money buys the coin. <span>Then the coin is gone.</span></h2>
-          <p>Every USDC from a sold card will buy INKGACHA and send it to an address nobody can use. The coin has not launched, so any INKGACHA you see for sale today is fake.</p>
-        </div>
-      </section>
-    </>
-  );
-}
 function Loading({ failed, retry }: { failed: boolean; retry: () => void }) {
   return <section className="message">{failed ? <><h1>Ink is not answering.</h1><p>The site reads everything from the chain and could not reach it.</p><button className="button" onClick={retry}>Try again</button></> : <p>Reading the machine from Ink</p>}</section>;
 }
@@ -204,7 +174,7 @@ function Machine({ x, picked, toggle }: { x: Ctx; picked: number[]; toggle: (id:
   });
   const open = () => x.run('open', async (say) => {
     say('Fetching the draw');
-    const sig = await drandSignature(s.pending!.round);
+    const sig = x.preview ? '0x' : await drandSignature(s.pending!.round);
     if (!sig) throw new Error('The random draw is not published yet. Try again in a few seconds.');
     say('Opening the capsule');
     await x.send({ address: x.d.rng, abi: rngAbi as Abi, functionName: 'fulfill', args: [s.pending!.id, sig] });
@@ -419,8 +389,7 @@ function Burn({ x }: { x: Ctx }) {
   const burn = () => x.run('burn', async (say) => {
     say('Checking the price');
     const call = (min: bigint) => ({ address: x.d.burner, abi: burnerAbi as Abi, functionName: 'buyAndBurn', args: [min] });
-    const c = clientOf(x.d);
-    const { result } = await c.simulateContract({ ...call(0n), account: x.you!.address } as never);
+    const { result } = x.preview ? { result: 0n } : await clientOf(x.d).simulateContract({ ...call(0n), account: x.you!.address } as never);
     say('Buying and burning');
     const got = (await x.send(call(((result as unknown as bigint) * 97n) / 100n))) as bigint;
     say(`Burned about ${coins(got)} INKGACHA.`);

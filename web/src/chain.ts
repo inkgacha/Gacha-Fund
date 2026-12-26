@@ -26,12 +26,12 @@ const local = defineChain({
   rpcUrls: { default: { http: ['http://127.0.0.1:8545'] } },
 });
 
+/** null means the contracts do not exist yet. A failed download throws, so a live site never falls back to the preview. */
 export async function loadDeployment(): Promise<Deployment | null> {
   for (const f of ['deployment.json', ...(import.meta.env.DEV ? ['deployment.local.json'] : [])]) {
-    try {
-      const r = await fetch(f, { cache: 'no-store' });
-      if (r.ok && r.headers.get('content-type')?.includes('json')) return await r.json();
-    } catch { /* try the next one */ }
+    const r = await fetch(f, { cache: 'no-store' });
+    if (r.ok && r.headers.get('content-type')?.includes('json')) return await r.json();
+    if (!r.ok && r.status !== 404) throw new Error(`Could not load ${f}`);
   }
   return null;
 }
@@ -51,6 +51,24 @@ export type State = {
 };
 
 const ZERO = '0x0000000000000000000000000000000000000000';
+
+export type RawSeat = { holder: Address; price: bigint; deposit: bigint; lastTaxTime: number; lastPriceChangeTime: number; forfeitedAt: number; seatEverSold: boolean };
+
+/** What a stored seat means right now: its asking price, unpaid fee and how long the deposit lasts. */
+export function viewSeat(s: RawSeat, id: number, now: number): Seat {
+  const base = { id, price: s.price, deposit: 0n, tax: 0n, runway: 0, cooldownEnds: s.lastPriceChangeTime + 1200 };
+  if (!s.seatEverSold) return { ...base, holder: null, ask: s.price, state: 'new' };
+  if (s.holder === ZERO) {
+    const gone = BigInt(now - s.forfeitedAt);
+    const ask = gone >= AUCTION ? 0n : (s.price * (AUCTION - gone)) / AUCTION;
+    return { ...base, holder: null, ask, state: ask > 0n ? 'auction' : 'free' };
+  }
+  const owed = (s.price * TAX_BPS * BigInt(now - s.lastTaxTime)) / (WEEK * 10_000n);
+  const tax = owed < s.deposit ? owed : s.deposit;
+  const left = s.deposit - tax;
+  const weekly = (s.price * TAX_BPS) / 10_000n;
+  return { ...base, holder: s.holder, ask: s.price, deposit: left, tax, runway: weekly ? Number((left * WEEK) / weekly) : Infinity, state: 'held' };
+}
 
 export async function readState(c: Client, d: Deployment, you: Address | null): Promise<State> {
   const block = await c.getBlock();
@@ -89,23 +107,8 @@ export async function readState(c: Client, d: Deployment, you: Address | null): 
   ]);
   const [pot, taxRevenue, config, closed, grace, toBurn, lastRequest, burned, lastBurnAt, maxPerBurn, atBurner, coin, waiting, totalYield, held] = main;
 
-  let inSeats = 0n;
-  const t = BigInt(now);
-  const seats: Seat[] = seatRows.map((s, id) => {
-    const base = { id, price: s.price, deposit: 0n, tax: 0n, runway: 0, cooldownEnds: s.lastPriceChangeTime + 1200 };
-    if (!s.seatEverSold) return { ...base, holder: null, ask: s.price, state: 'new' as const };
-    if (s.holder === ZERO) {
-      const gone = t - BigInt(s.forfeitedAt);
-      const ask = gone >= AUCTION ? 0n : (s.price * (AUCTION - gone)) / AUCTION;
-      return { ...base, holder: null, ask, state: ask > 0n ? ('auction' as const) : ('free' as const) };
-    }
-    const owed = (s.price * TAX_BPS * (t - BigInt(s.lastTaxTime))) / (WEEK * 10_000n);
-    const tax = owed < s.deposit ? owed : s.deposit;
-    inSeats += (tax * 8n) / 10n;
-    const left = s.deposit - tax;
-    const weekly = (s.price * TAX_BPS) / 10_000n;
-    return { ...base, holder: s.holder, ask: s.price, deposit: left, tax, runway: weekly ? Number((left * WEEK) / weekly) : Infinity, state: 'held' as const };
-  });
+  const seats = seatRows.map((row, id) => viewSeat(row, id, now));
+  const inSeats = seats.reduce((sum, seat) => sum + (seat.tax * 8n) / 10n, 0n);
 
   const ids = held ? await c.multicall({
     multicallAddress, allowFailure: false,
@@ -182,7 +185,7 @@ export function wallets(d: Deployment): Found[] {
   const list = [...found.values()];
   const legacy = (window as { ethereum?: Provider }).ethereum;
   if (!list.length && legacy) list.push({ name: 'Browser wallet', icon: '', provider: legacy });
-  if (d.testAccount) list.push({ name: 'Local test wallet', icon: '', provider: null });
+  if (d.testAccount) list.unshift({ name: d.chainId ? 'Local test wallet' : 'Preview wallet, 1,000 pretend USDC', icon: '', provider: null });
   return list;
 }
 
