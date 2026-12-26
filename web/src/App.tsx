@@ -95,6 +95,7 @@ export function App() {
         <a className="brand" href="#/"><img src="./icon.svg" alt="" width="34" height="34" />InkGacha</a>
         <nav aria-label="Main">
           <a href="#seats">Seats</a><a href="#cards">Cards</a><a href="#burn">Burn</a><a href="#/rules" aria-current={rules ? 'page' : undefined}>Rules</a>
+          <a className="x" href="https://x.com/inkgachafund" target="_blank" rel="noreferrer" aria-label="InkGacha on X"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M18.24 2.25h3.31l-7.23 8.26 8.5 11.24h-6.65l-5.21-6.82-5.97 6.82H1.68l7.73-8.84L1.25 2.25h6.83l4.71 6.23zm-1.16 17.52h1.83L7.08 4.13H5.12z" /></svg></a>
         </nav>
         {you ? <button className="wallet" onClick={() => setYou(null)} title="Disconnect">{short(you.address)}</button>
           : d && <button className="wallet" onClick={() => setChoosing(true)}>Connect wallet</button>}
@@ -104,6 +105,7 @@ export function App() {
       </main>
       <footer>
         <p>InkGacha runs on Ink. Its contracts have not been audited. A seat can cost you its whole deposit, and a pack is a game of chance.</p>
+        <p>News: <a href="https://x.com/inkgachafund" target="_blank" rel="noreferrer">@inkgachafund on X</a></p>
       </footer>
       <div className="notes" role="status" aria-live="polite">
         {note && <p className={note.bad ? 'note bad' : 'note'}>{note.text}<button onClick={() => setNote(null)} aria-label="Close message">Close</button></p>}
