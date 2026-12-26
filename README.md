@@ -4,7 +4,7 @@ A Harberger-tax capsule machine on Ink (chain 57073), with the same mechanism as
 
 InkGacha is a separate project. It is not run by or connected to gacha.fund.
 
-**Status: not deployed. The contracts are tested but not audited.**
+**Status: contracts are on Ink but not open yet: no coin, no cards. They are tested but not audited.**
 
 ## How it works
 
