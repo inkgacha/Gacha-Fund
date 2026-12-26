@@ -10,6 +10,7 @@
     "rehearse": "node scripts/rehearse.mjs",
     "rehearse:nft": "node scripts/rehearse-nft.mjs",
     "e2e": "node scripts/e2e.mjs",
+    "rehearse:relaunch": "node scripts/rehearse-relaunch.mjs",
     "rehearse:stock": "node scripts/rehearse-stock.mjs",
     "local": "node scripts/local.mjs",
     "deploy": "node scripts/deploy.mjs",

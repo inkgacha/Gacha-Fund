@@ -98,7 +98,7 @@ export function App() {
     <>
       <Sky />
       <a className="skip" href="#main">Skip to content</a>
-      {demo && <p className="testbar preview"><b>Preview.</b> InkGacha is not open yet, all of this is pretend. Any INKGACHA for sale is fake.</p>}
+      {demo && <p className="testbar preview"><b>Preview.</b> InkGacha is not open yet, all of this is pretend. Any GACHA for sale is fake.</p>}
       {!demo && s?.closed && <p className="testbar preview"><b>No cards yet.</b> The machine stays closed until they are loaded. Seats already cost their weekly fee.</p>}
       {d?.chainId === 31337 && <p className="testbar">Local test chain. USDC, coin and cards here are pretend.</p>}
       {s && <Strip s={s} />}
@@ -287,7 +287,7 @@ const STEPS = [
   ['pot', 'Fill the pot', 'Each seat pays 5% of its price a week. Most of it lands in the pot.'],
   ['crank', 'Turn the crank', 'Once the pot covers a pack, any wallet can buy one with it.'],
   ['card', 'Get the card', 'A public random draw picks it. Seat holders buy it first, up to 15% off.'],
-  ['burn', 'Burn the coin', 'Card money buys INKGACHA and sends it where nobody can use it.'],
+  ['burn', 'Burn the coin', 'Card money buys GACHA and sends it where nobody can use it.'],
 ];
 
 function Tour() {
@@ -533,18 +533,18 @@ function Burn({ x }: { x: Ctx }) {
     const { result } = x.preview ? { result: 0n } : await clientOf(x.d).simulateContract({ ...call(0n), account: x.you!.address } as never);
     say('Buying and burning');
     const got = (await x.send(call(((result as unknown as bigint) * 97n) / 100n))) as bigint;
-    say(`Burned about ${coins(got)} INKGACHA.`);
+    say(`Burned about ${coins(got)} GACHA.`);
   });
   return (
     <section className="burn" id="burn">
       <InkPool />
       <div>
         <h2>Card money buys the coin. <span>Then the coin is gone.</span></h2>
-        <p>Every USDC from a sold card can do only one thing: buy INKGACHA on Hookit and send it to an address nobody can use. Anyone can set it off, up to {usd(s.maxPerBurn)} every five minutes.</p>
+        <p>Every USDC from a sold card can do only one thing: buy GACHA on Hookit and send it to an address nobody can use. Anyone can set it off, up to {usd(s.maxPerBurn)} every five minutes.</p>
         <Act x={x} k="burn" disabled={!s.coin || s.toBurn === 0n || cool > 0} onClick={burn}>{!s.coin ? 'The coin has not launched yet' : s.toBurn === 0n ? 'No card money waiting' : cool > 0 ? `Next burn in ${span(cool)}` : `Burn ${usd(next)} worth`}</Act>
       </div>
       <dl>
-        <div><dt>INKGACHA burned so far</dt><dd>{coins(s.burned)}</dd></div>
+        <div><dt>GACHA burned so far</dt><dd>{coins(s.burned)}</dd></div>
         <div><dt>Card money waiting</dt><dd>{usd(s.toBurn)}</dd></div>
         <div><dt>Swap fees earned by seats</dt><dd>{ether(s.ethToSeats)}</dd></div>
       </dl>
@@ -580,9 +580,9 @@ function Rules({ s, d }: { s: State | null; d: Deployment | null }) {
       <h2>Where the money goes</h2>
       <table><thead><tr><th>Money</th><th>Goes to</th></tr></thead><tbody>
         <tr><td>Weekly seat fees</td><td>80% pot, 20% treasury</td></tr>
-        <tr><td>Card sales and sell-backs</td><td>100% buys INKGACHA and burns it</td></tr>
-        <tr><td>Creator fees from INKGACHA swaps</td><td>100% to seats in ETH, split evenly by 256</td></tr>
-        <tr><td>Swap fees of never-sold seats</td><td>Buys INKGACHA and burns it</td></tr>
+        <tr><td>Card sales and sell-backs</td><td>100% buys GACHA and burns it</td></tr>
+        <tr><td>Creator fees from GACHA swaps</td><td>100% to seats in ETH, split evenly by 256</td></tr>
+        <tr><td>Swap fees of never-sold seats</td><td>Buys GACHA and burns it</td></tr>
       </tbody></table>
       <h2>What you have to trust</h2>
       <ul>

@@ -74,6 +74,10 @@ Until `web/public/deployment.json` exists, the published site is a preview: `web
 
 Each script only shows its plan unless you add `--yes`.
 
+## A new coin
+
+A coin desk launches one coin, once. To launch another, `npm run deploy -- --again --yes` replaces the seats, the pot, the coin desk and the burner, and keeps the cards, the card machine and the NFT locker. It refuses once anyone holds a seat. Then `npm run launch -- --yes`. `COIN_DEV_BUY_ETH` in `.env` adds a first buy in the launch transaction; its coins go to the deploy wallet. `npm run rehearse:relaunch` tries all of it on a copy of Ink.
+
 Never call `redeem` on a card with an NFT behind it: it burns the card, and the NFT would stay locked for good. Claiming on the site sends the card to the locker instead.
 
 ## The film

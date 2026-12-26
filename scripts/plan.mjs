@@ -46,11 +46,12 @@ export function artifact(name) {
   return { abi: a.abi, bytecode: a.bytecode.object };
 }
 
-export function buildPlan({ owner, nonce, treasury = owner, chain, rngArtifact = 'DrandRNG', settings = SETTINGS }) {
+export function buildPlan({ owner, nonce, treasury = owner, chain, rngArtifact = 'DrandRNG', settings = SETTINGS, reuse = {} }) {
   const steps = [];
   const address = {};
   let n = BigInt(nonce);
   const create = (key, name, args = [], libs = {}) => {
+    if (reuse[key]) return void (address[key] = reuse[key]);
     const a = artifact(name);
     let bytecode = a.bytecode;
     for (const lib of Object.values(libs)) bytecode = bytecode.replace(/__\$[0-9a-f]{34}\$__/g, lib.slice(2).toLowerCase());
@@ -58,6 +59,7 @@ export function buildPlan({ owner, nonce, treasury = owner, chain, rngArtifact =
     steps.push({ label: `create ${key}`, data: encodeDeployData({ abi: a.abi, bytecode, args }), creates: address[key] });
   };
   const call = (key, name, functionName, args) => {
+    if (reuse[key]) return;
     n++;
     steps.push({
       label: `${key}.${functionName}`,

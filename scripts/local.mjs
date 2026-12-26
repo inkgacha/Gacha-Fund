@@ -50,7 +50,7 @@ const { steps, address: a } = buildPlan({
 for (const s of steps) await tx(owner, { to: s.to, data: s.data });
 
 const u = (n) => parseUnits(String(n), 6);
-await call(owner, a.coinDesk, 'HookitYield', 'launch', [encodeFunctionData({ abi: abi('MockHookit'), functionName: 'launch', args: ['InkGacha', 'INKGACHA'] })], parseEther('0.001'));
+await call(owner, a.coinDesk, 'HookitYield', 'launch', [encodeFunctionData({ abi: abi('MockHookit'), functionName: 'launch', args: ['InkGacha', 'GACHA'] })], parseEther('0.001'));
 const values = [40, 45, 52, 58, 61, 66, 70, 74, 90, 105, 120, 180, 240, 700, 2500];
 const tiers = [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 2, 2, 3, 4];
 const nft = await create('MockNFT');
