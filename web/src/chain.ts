@@ -1,6 +1,6 @@
 import { bls12_381 } from '@noble/curves/bls12-381.js';
 import {
-  type Abi, type Address, BaseError, ContractFunctionRevertedError, type Hex, createPublicClient, createWalletClient, custom, defineChain, fallback, http,
+  type Abi, type Address, BaseError, ContractFunctionRevertedError, type Hex, createPublicClient, createWalletClient, custom, defineChain, fallback, http, parseAbi,
 } from 'viem';
 import { burnerAbi, deskAbi, erc20Abi, gridAbi, lockerAbi, machineAbi, rngAbi, slabsAbi, vaultAbi } from './abi';
 
@@ -48,7 +48,7 @@ export type OwnCard = { id: bigint; uri: string; locked: boolean };
 export type State = {
   now: number; seats: Seat[]; pot: bigint; inSeats: bigint; packPrice: bigint; percent: bigint; grace: number; offerLength: number; closed: boolean;
   cards: Card[]; pending: { id: bigint; round: bigint } | null;
-  toBurn: bigint; burned: bigint; lastBurnAt: number; maxPerBurn: bigint; coin: Address | null; ethToSeats: bigint;
+  toBurn: bigint; burned: bigint; lastBurnAt: number; maxPerBurn: bigint; ethToBurn: bigint; maxEthPerBurn: bigint; coin: Address | null; ethToSeats: bigint;
   you: { usdc: bigint; eth: bigint; yieldEth: bigint; cards: OwnCard[] } | null;
 };
 
@@ -89,6 +89,8 @@ async function isLocked(c: Client, d: Deployment, id: bigint) {
   return !!d.locker && (await c.readContract({ address: d.locker, abi: lockerAbi, functionName: 'lockedFor', args: [id] }))[0] !== ZERO;
 }
 
+const balanceAbi = parseAbi(['function getEthBalance(address) view returns (uint256)']);
+
 export async function readState(c: Client, d: Deployment, you: Address | null): Promise<State> {
   const block = await c.getBlock();
   const now = Number(block.timestamp);
@@ -116,6 +118,10 @@ export async function readState(c: Client, d: Deployment, you: Address | null): 
         { address: d.coinDesk, abi: deskAbi, functionName: 'pendingYield', args: [`0x${'0'.repeat(64)}`] },
         { address: d.grid, abi: gridAbi, functionName: 'totalYield', args: [GRID] },
         { address: d.slabs, abi: slabsAbi, functionName: 'balanceOf', args: [d.vault] },
+        { address: d.burner, abi: burnerAbi, functionName: 'maxEthPerBurn' },
+        { address: d.grid, abi: gridAbi, functionName: 'pendingFees', args: [GRID, d.vault] },
+        { address: MULTICALL, abi: balanceAbi, functionName: 'getEthBalance', args: [d.vault] },
+        { address: MULTICALL, abi: balanceAbi, functionName: 'getEthBalance', args: [d.burner] },
       ],
     }),
     you ? Promise.all([
@@ -125,7 +131,7 @@ export async function readState(c: Client, d: Deployment, you: Address | null): 
       cardsOf(c, d, you),
     ]) : null,
   ]);
-  const [pot, taxRevenue, config, closed, grace, toBurn, lastRequest, burned, lastBurnAt, maxPerBurn, atBurner, coin, waiting, totalYield, held] = main;
+  const [pot, taxRevenue, config, closed, grace, toBurn, lastRequest, burned, lastBurnAt, maxPerBurn, atBurner, coin, waiting, totalYield, held, maxEthPerBurn, vaultFees, vaultEth, burnerEth] = main;
 
   const seats = seatRows.map((row, id) => viewSeat(row, id, now));
   const inSeats = seats.reduce((sum, seat) => sum + (seat.tax * 8n) / 10n, 0n);
@@ -162,11 +168,16 @@ export async function readState(c: Client, d: Deployment, you: Address | null): 
     const i = requests.findIndex(([, , done]) => !done);
     if (i >= 0) pending = { id: lastRequest - BigInt(n - 1 - i), round: requests[i][0] };
   }
+  // Swap fees of seats nobody has bought go to the pot's contract, which can only hand them to the burner.
+  const unsold = BigInt(seats.filter((t) => t.state === 'new').length);
+  const ethToBurn = vaultFees + vaultEth + burnerEth + (waiting * unsold) / BigInt(SEATS);
+  // Everything at the dead address, so it also counts coins that people burned themselves.
+  const dead = coin === ZERO ? 0n : await c.readContract({ address: coin, abi: erc20Abi, functionName: 'balanceOf', args: ['0x000000000000000000000000000000000000dEaD'] });
   // Fees still sitting at Hookit are collected by the claim itself, so they count as yours already.
   const mine = BigInt(seats.filter((t) => you && t.holder?.toLowerCase() === you.toLowerCase()).length);
   return {
     now, seats, pot: pot + taxRevenue, inSeats, packPrice: config.usdcPullPrice, percent: config.buybackPercentage, grace: Number(grace), offerLength: Number(config.buybackExpiry), closed,
-    cards: cards.sort((x, y) => y.expiry - x.expiry), pending, toBurn: toBurn + atBurner, burned, lastBurnAt: Number(lastBurnAt), maxPerBurn,
+    cards: cards.sort((x, y) => y.expiry - x.expiry), pending, toBurn: toBurn + atBurner, ethToBurn, maxEthPerBurn, burned: dead > burned ? dead : burned, lastBurnAt: Number(lastBurnAt), maxPerBurn,
     coin: coin === ZERO ? null : coin, ethToSeats: totalYield + waiting, you: extra && { usdc: extra[0], eth: extra[1], yieldEth: extra[2] + (waiting * mine) / BigInt(SEATS), cards: extra[3] },
   };
 }
@@ -267,7 +278,7 @@ const PLAIN: Record<string, string> = {
   SlabInvalid: 'This card is no longer available for that.',
   SlabMachineUnavailable: 'The card machine is closed right now.',
   CoolingDown: 'Burns are five minutes apart. Try again shortly.',
-  NothingToBurn: 'No card money is waiting.',
+  NothingToBurn: 'Nothing is waiting to be burned.',
   CoinNotLaunched: 'The coin has not launched yet.',
   NothingLocked: 'No NFT is locked behind this card.',
   InvalidRequest: 'Someone else already opened this capsule.',

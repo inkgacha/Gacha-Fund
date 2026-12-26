@@ -277,7 +277,7 @@ function Strip({ s }: { s: State }) {
   return (
     <dl className="strip">
       <div><dt>Pot</dt><dd>{usd(s.pot)}</dd></div><div><dt>Seats taken</dt><dd>{taken} of 256</dd></div>
-      <div><dt>Cheapest seat</dt><dd>{usd(s.seats.reduce((a, t) => (t.ask < a ? t.ask : a), s.seats[0].ask))}</dd></div><div><dt>Waiting to burn</dt><dd>{usd(s.toBurn)}</dd></div>
+      <div><dt>Cheapest seat</dt><dd>{usd(s.seats.reduce((a, t) => (t.ask < a ? t.ask : a), s.seats[0].ask))}</dd></div><div><dt>Waiting to burn</dt><dd>{s.toBurn || s.ethToBurn < DUST ? usd(s.toBurn) : ether(s.ethToBurn)}</dd></div>
     </dl>
   );
 }
@@ -523,10 +523,16 @@ function InkPool() {
   return <video ref={ref} className="pool" src="./film/ink.mp4" poster="./film/ink.webp" muted loop playsInline preload="none" aria-hidden="true" tabIndex={-1} />;
 }
 
+/** Less than this is not worth anyone's gas. */
+const DUST = 100_000_000_000_000n;
+
 function Burn({ x }: { x: Ctx }) {
   const { s } = x;
   const cool = s.lastBurnAt + 300 - s.now;
-  const next = s.toBurn < s.maxPerBurn ? s.toBurn : s.maxPerBurn;
+  // The contract spends card money first, and swap fees only when there is no card money.
+  const min = (a: bigint, b: bigint) => (a < b ? a : b);
+  const next = s.toBurn ? usd(min(s.toBurn, s.maxPerBurn)) : ether(min(s.ethToBurn, s.maxEthPerBurn));
+  const empty = s.toBurn === 0n && s.ethToBurn < DUST;
   const burn = () => x.run('burn', async (say) => {
     say('Checking the price');
     const call = (min: bigint) => ({ address: x.d.burner, abi: burnerAbi as Abi, functionName: 'buyAndBurn', args: [min] });
@@ -540,13 +546,14 @@ function Burn({ x }: { x: Ctx }) {
       <InkPool />
       <div>
         <h2>Card money buys the coin. <span>Then the coin is gone.</span></h2>
-        <p>Every USDC from a sold card can do only one thing: buy GACHA on Hookit and send it to an address nobody can use. Anyone can set it off, up to {usd(s.maxPerBurn)} every five minutes.</p>
-        <Act x={x} k="burn" disabled={!s.coin || s.toBurn === 0n || cool > 0} onClick={burn}>{!s.coin ? 'The coin has not launched yet' : s.toBurn === 0n ? 'No card money waiting' : cool > 0 ? `Next burn in ${span(cool)}` : `Burn ${usd(next)} worth`}</Act>
+        <p>Every USDC from a sold card can do only one thing: buy GACHA on Hookit and send it to an address nobody can use. The swap fees of unsold seats do the same. Anyone can set it off every five minutes, up to {usd(s.maxPerBurn)} or {ether(s.maxEthPerBurn)} at a time.</p>
+        <Act x={x} k="burn" disabled={!s.coin || empty || cool > 0} onClick={burn}>{!s.coin ? 'The coin has not launched yet' : empty ? 'Nothing to burn yet' : cool > 0 ? `Next burn in ${span(cool)}` : `Burn ${next} worth`}</Act>
       </div>
       <dl>
         <div><dt>GACHA burned so far</dt><dd>{coins(s.burned)}</dd></div>
         <div><dt>Card money waiting</dt><dd>{usd(s.toBurn)}</dd></div>
-        <div><dt>Swap fees earned by seats</dt><dd>{ether(s.ethToSeats)}</dd></div>
+        <div><dt>Swap fees waiting to burn</dt><dd>{ether(s.ethToBurn)}</dd></div>
+        <div><dt>Swap fees earned by all seats</dt><dd>{ether(s.ethToSeats)}</dd></div>
       </dl>
       {s.coin && x.d.chainId === 57073 && <p className="small coin">Coin address {s.coin}. <a href={`https://www.hookit.fun/token/${s.coin}`} rel="noreferrer">Open it on Hookit</a></p>}
     </section>

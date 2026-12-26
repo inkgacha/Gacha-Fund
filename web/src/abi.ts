@@ -55,6 +55,7 @@ export const burnerAbi = parseAbi([
   'function totalBurned() view returns (uint256)',
   'function lastBurnAt() view returns (uint256)',
   'function maxUsdcPerBurn() view returns (uint256)',
+  'function maxEthPerBurn() view returns (uint256)',
   'function buyAndBurn(uint256 minOut) returns (uint256)',
   'error CoinNotLaunched()', 'error CoolingDown()', 'error NothingToBurn()', 'error WalletsOnly()',
 ]);

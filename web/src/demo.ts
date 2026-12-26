@@ -109,7 +109,7 @@ export function createDemo() {
         cards: cards.map((c) => ({
           id: c.id, value: c.value, tier: c.tier, offer: offer(c.value), expiry: c.landed + 24 * HOUR, opensAt: c.landed + 12 * HOUR, uri: '', yourPrice: you && mine() ? price(c) : null, locked: true,
         })).sort((x, y) => y.expiry - x.expiry),
-        pending, toBurn, burned, lastBurnAt, maxPerBurn: usdc(100), coin: at, ethToSeats: 205_000_000_000_000_000n,
+        pending, toBurn, burned, lastBurnAt, maxPerBurn: usdc(100), ethToBurn: 0n, maxEthPerBurn: 30_000_000_000_000_000n, coin: at, ethToSeats: 205_000_000_000_000_000n,
         you: you && { usdc: wallet, eth: 10n ** 17n, yieldEth: yieldMine, cards: bought.map((id) => ({ id, uri: '', locked: true })) },
       };
     },

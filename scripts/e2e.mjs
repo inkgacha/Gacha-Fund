@@ -82,6 +82,12 @@ try {
   const before = await read(d.burner, 'totalBurned() view returns (uint256)');
   await act('buy and burn the coin', page.locator('.burn .button'), /Burned about/);
   ok('the burned total went up onchain', (await read(d.burner, 'totalBurned() view returns (uint256)')) > before);
+  // With no card money left, the swap fees of unsold seats are next, five minutes later.
+  const once = await read(d.burner, 'totalBurned() view returns (uint256)');
+  await test.increaseTime({ seconds: 301 }); await test.mine({ blocks: 1 });
+  await page.locator('.burn .button', { hasText: /ETH worth/ }).waitFor({ timeout: 30000 });
+  await act('burn the swap fees of unsold seats', page.locator('.burn .button'), /Burned about/);
+  ok('and that burned more', (await read(d.burner, 'totalBurned() view returns (uint256)')) > once);
   await page.getByRole('link', { name: 'Rules', exact: true }).click(); ok('rules open', await page.getByRole('heading', { name: 'What you have to trust' }).waitFor().then(() => true));
   await page.getByRole('link', { name: 'Burn', exact: true }).click(); await page.waitForTimeout(1500); ok('menu goes from rules to a section', await page.evaluate(() => Math.abs(document.getElementById('burn').getBoundingClientRect().top) < 250));
   for (const width of [375, 768, 1024, 1920]) { await page.setViewportSize({ width, height: 850 }); await page.waitForTimeout(300); ok(`no sideways scrolling at ${width} px`, await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); }
