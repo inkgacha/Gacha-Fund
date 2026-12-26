@@ -1,11 +1,12 @@
 import { bls12_381 } from '@noble/curves/bls12-381.js';
 import {
-  type Abi, type Address, BaseError, ContractFunctionRevertedError, type Hex, createPublicClient, createWalletClient, custom, defineChain, http,
+  type Abi, type Address, BaseError, ContractFunctionRevertedError, type Hex, createPublicClient, createWalletClient, custom, defineChain, fallback, http,
 } from 'viem';
-import { burnerAbi, deskAbi, erc20Abi, gridAbi, machineAbi, rngAbi, slabsAbi, vaultAbi } from './abi';
+import { burnerAbi, deskAbi, erc20Abi, gridAbi, lockerAbi, machineAbi, rngAbi, slabsAbi, vaultAbi } from './abi';
 
 export type Deployment = Record<'grid' | 'slabs' | 'machine' | 'rng' | 'vault' | 'coinDesk' | 'burner' | 'usdc', Address> & {
   chainId: number;
+  locker?: Address;
   testAccount?: Address;
 };
 export const GRID = 0n;
@@ -18,7 +19,7 @@ export const ODDS = [80, 13, 5, 1.8, 0.2];
 
 export const ink = defineChain({
   id: 57073, name: 'Ink', nativeCurrency: { name: 'Ether', symbol: 'ETH', decimals: 18 },
-  rpcUrls: { default: { http: ['https://rpc-gel.inkonchain.com'] } },
+  rpcUrls: { default: { http: ['https://rpc-gel.inkonchain.com', 'https://rpc-qnd.inkonchain.com'] } },
   blockExplorers: { default: { name: 'Ink Explorer', url: 'https://explorer.inkonchain.com' } },
 });
 const local = defineChain({
@@ -28,7 +29,7 @@ const local = defineChain({
 
 /** null means the contracts do not exist yet. A failed download throws, so a live site never falls back to the preview. */
 export async function loadDeployment(): Promise<Deployment | null> {
-  for (const f of ['deployment.json', ...(import.meta.env.DEV ? ['deployment.local.json'] : [])]) {
+  for (const f of [...(import.meta.env.DEV ? ['deployment.local.json'] : []), 'deployment.json']) {
     const r = await fetch(f, { cache: 'no-store' });
     if (r.ok && r.headers.get('content-type')?.includes('json')) return await r.json();
     if (!r.ok && r.status !== 404) throw new Error(`Could not load ${f}`);
@@ -36,18 +37,19 @@ export async function loadDeployment(): Promise<Deployment | null> {
   return null;
 }
 export const chainOf = (d: Deployment) => (d.chainId === 31337 ? local : ink);
-export const clientOf = (d: Deployment) => createPublicClient({ chain: chainOf(d), transport: http() });
+export const clientOf = (d: Deployment) => createPublicClient({ chain: chainOf(d), transport: fallback(chainOf(d).rpcUrls.default.http.map((u) => http(u))) });
 export type Client = ReturnType<typeof clientOf>;
 
 const MULTICALL = '0xcA11bde05977b3631167028862bE2a173976CA11' as const;
 
 export type Seat = { id: number; holder: Address | null; price: bigint; ask: bigint; deposit: bigint; tax: bigint; runway: number; state: 'new' | 'held' | 'auction' | 'free'; cooldownEnds: number };
-export type Card = { id: bigint; value: bigint; tier: number; offer: bigint; expiry: number; opensAt: number; uri: string; yourPrice: bigint | null };
+export type Card = { id: bigint; value: bigint; tier: number; offer: bigint; expiry: number; opensAt: number; uri: string; yourPrice: bigint | null; locked: boolean };
+export type OwnCard = { id: bigint; uri: string; locked: boolean };
 export type State = {
   now: number; seats: Seat[]; pot: bigint; inSeats: bigint; packPrice: bigint; percent: bigint; grace: number; offerLength: number; closed: boolean;
   cards: Card[]; pending: { id: bigint; round: bigint } | null;
   toBurn: bigint; burned: bigint; lastBurnAt: number; maxPerBurn: bigint; coin: Address | null; ethToSeats: bigint;
-  you: { usdc: bigint; eth: bigint; yieldEth: bigint } | null;
+  you: { usdc: bigint; eth: bigint; yieldEth: bigint; cards: OwnCard[] } | null;
 };
 
 const ZERO = '0x0000000000000000000000000000000000000000';
@@ -68,6 +70,23 @@ export function viewSeat(s: RawSeat, id: number, now: number): Seat {
   const left = s.deposit - tax;
   const weekly = (s.price * TAX_BPS) / 10_000n;
   return { ...base, holder: s.holder, ask: s.price, deposit: left, tax, runway: weekly ? Number((left * WEEK) / weekly) : Infinity, state: 'held' };
+}
+
+/** The cards a wallet holds, and whether an NFT waits in the locker for each. */
+async function cardsOf(c: Client, d: Deployment, who: Address): Promise<OwnCard[]> {
+  const n = await c.readContract({ address: d.slabs, abi: slabsAbi, functionName: 'balanceOf', args: [who] });
+  // The project's own wallet can hold many; the newest 60 are plenty here.
+  const from = n > 60n ? n - 60n : 0n;
+  const ids = await c.multicall({
+    multicallAddress: MULTICALL, allowFailure: false,
+    contracts: Array.from({ length: Number(n - from) }, (_, i) => ({ address: d.slabs, abi: slabsAbi, functionName: 'tokenOfOwnerByIndex', args: [who, from + BigInt(i)] }) as const),
+  });
+  return Promise.all(ids.map(async (id) => ({
+    id, uri: await c.readContract({ address: d.slabs, abi: slabsAbi, functionName: 'tokenURI', args: [id] }), locked: await isLocked(c, d, id),
+  })));
+}
+async function isLocked(c: Client, d: Deployment, id: bigint) {
+  return !!d.locker && (await c.readContract({ address: d.locker, abi: lockerAbi, functionName: 'lockedFor', args: [id] }))[0] !== ZERO;
 }
 
 export async function readState(c: Client, d: Deployment, you: Address | null): Promise<State> {
@@ -103,6 +122,7 @@ export async function readState(c: Client, d: Deployment, you: Address | null): 
       c.readContract({ address: d.usdc, abi: erc20Abi, functionName: 'balanceOf', args: [you] }),
       c.getBalance({ address: you }),
       c.readContract({ address: d.grid, abi: gridAbi, functionName: 'pendingFees', args: [GRID, you] }),
+      cardsOf(c, d, you),
     ]) : null,
   ]);
   const [pot, taxRevenue, config, closed, grace, toBurn, lastRequest, burned, lastBurnAt, maxPerBurn, atBurner, coin, waiting, totalYield, held] = main;
@@ -128,6 +148,7 @@ export async function readState(c: Client, d: Deployment, you: Address | null): 
     return {
       id, value: slab.result?.[1] ?? 0n, tier: slab.result?.[2] ?? 0, offer: offer.result?.[1] ?? 0n, expiry,
       opensAt: expiry - Number(config.buybackExpiry) + Number(grace), uri: uri.result ?? '', yourPrice: you && price.status === 'success' ? price.result : null,
+      locked: await isLocked(c, d, id),
     };
   }));
   let pending: State['pending'] = null;
@@ -146,7 +167,7 @@ export async function readState(c: Client, d: Deployment, you: Address | null): 
   return {
     now, seats, pot: pot + taxRevenue, inSeats, packPrice: config.usdcPullPrice, percent: config.buybackPercentage, grace: Number(grace), offerLength: Number(config.buybackExpiry), closed,
     cards: cards.sort((x, y) => y.expiry - x.expiry), pending, toBurn: toBurn + atBurner, burned, lastBurnAt: Number(lastBurnAt), maxPerBurn,
-    coin: coin === ZERO ? null : coin, ethToSeats: totalYield + waiting, you: extra && { usdc: extra[0], eth: extra[1], yieldEth: extra[2] + (waiting * mine) / BigInt(SEATS) },
+    coin: coin === ZERO ? null : coin, ethToSeats: totalYield + waiting, you: extra && { usdc: extra[0], eth: extra[1], yieldEth: extra[2] + (waiting * mine) / BigInt(SEATS), cards: extra[3] },
   };
 }
 
@@ -191,11 +212,13 @@ export function wallets(d: Deployment): Found[] {
 
 export type Session = { address: Address; client: ReturnType<typeof createWalletClient>; provider: Provider | null };
 
-export async function connect(d: Deployment, w: Found): Promise<Session> {
+/** quiet: come back after a reload without opening the wallet. Fails if the wallet no longer allows this site. */
+export async function connect(d: Deployment, w: Found, quiet = false): Promise<Session> {
   const chain = chainOf(d);
   if (!w.provider) return { address: d.testAccount!, client: createWalletClient({ account: d.testAccount!, chain, transport: http() }), provider: null };
-  const [address] = (await w.provider.request({ method: 'eth_requestAccounts' })) as Address[];
-  await ensureChain(d, w.provider);
+  const [address] = (await w.provider.request({ method: quiet ? 'eth_accounts' : 'eth_requestAccounts' })) as Address[];
+  if (!address) throw new Error('The wallet shared no account.');
+  if (!quiet) await ensureChain(d, w.provider);
   return { address, client: createWalletClient({ account: address, chain, transport: custom(w.provider) }), provider: w.provider };
 }
 
@@ -220,7 +243,9 @@ export type Call = { address: Address; abi: Abi; functionName: string; args?: un
 export async function write(c: Client, d: Deployment, s: Session, call: Call): Promise<unknown> {
   if (s.provider) await ensureChain(d, s.provider);
   const { request, result } = await c.simulateContract({ ...call, account: s.address } as never);
-  const hash = await s.client.writeContract(request as never);
+  // A seat touched a second ago owes no fee yet, so the estimate misses the work of the next second. Leave room; unused gas is not charged.
+  const gas = await c.estimateContractGas({ ...call, account: s.address } as never);
+  const hash = await s.client.writeContract({ ...(request as object), gas: (gas * 135n) / 100n } as never);
   const r = await c.waitForTransactionReceipt({ hash });
   if (r.status !== 'success') throw new Error('The transaction failed onchain. Nothing changed except the gas you paid.');
   return result;
@@ -244,6 +269,7 @@ const PLAIN: Record<string, string> = {
   CoolingDown: 'Burns are five minutes apart. Try again shortly.',
   NothingToBurn: 'No card money is waiting.',
   CoinNotLaunched: 'The coin has not launched yet.',
+  NothingLocked: 'No NFT is locked behind this card.',
   InvalidRequest: 'Someone else already opened this capsule.',
 };
 export function explain(e: unknown): string {

@@ -39,6 +39,11 @@ export const slabsAbi = parseAbi([
   'function balanceOf(address) view returns (uint256)',
   'function tokenOfOwnerByIndex(address, uint256) view returns (uint256)',
   'function tokenURI(uint256) view returns (string)',
+  'function safeTransferFrom(address from, address to, uint256 tokenId)',
+]);
+export const lockerAbi = parseAbi([
+  'function lockedFor(uint256) view returns (address nft, uint256 id)',
+  'error NothingLocked()',
 ]);
 export const rngAbi = parseAbi([
   'function lastRequestId() view returns (uint256)',

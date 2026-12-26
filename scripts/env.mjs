@@ -11,7 +11,7 @@ export const ink = defineChain({
   id: INK.chainId, name: 'Ink', nativeCurrency: { name: 'Ether', symbol: 'ETH', decimals: 18 },
   rpcUrls: { default: { http: [process.env.INK_RPC || INK.rpc] } },
 });
-export const pub = createPublicClient({ chain: ink, transport: http() });
+export const pub = createPublicClient({ chain: ink, transport: http(), pollingInterval: 500 });
 
 export function wallet() {
   const key = process.env.PRIVATE_KEY;

@@ -27,14 +27,14 @@ A seat whose deposit runs out goes to a 30-minute falling-price auction.
 | Coin | Flaunch | Hookit |
 | Card machine swap | owner | owner, after a 2-day delay |
 | ETH of never-sold seats | goes to the vault | buys the coin and burns it |
-| Cards | tokenized graded cards | `InkSlab` NFTs that you mint for cards you hold |
+| Cards | tokenized graded cards | `InkSlab` cards, each with an Ink NFT locked behind it in `NftLocker` |
 
 Pricing, purchases and sell-backs were compared with the original vault's bytecode over 1,000 random runs and matched. Not compared: the exact second an offer expires.
 The seat contract is Takeover's `UnifiedGridManagerV22`, unchanged. The 20 USDC starting seat price is our choice. If all 256 seats sell at it, the pot gets about 5,018 USDC, enough for 66 packs, so stock enough cards.
 
 ## What the owner can do
 
-- Pick the cards, their listed values and tiers. Nothing onchain proves the real cards exist.
+- Pick the cards, their listed values and tiers. The machine does not check that an NFT is locked behind a card; anyone can, with `NftLocker.lockedFor(cardId)`.
 - Withdraw cash and unsold cards from the machine, change pack settings, close it, or replace the randomness source.
 - Pause seat sales and change fee splits, within the grid's limits.
 - Replace the card machine after two days' notice.
@@ -50,7 +50,10 @@ npm run build
 npm run local     # terminal 1: test chain with pretend USDC, coin and cards
 npm run web       # terminal 2: http://localhost:5173, choose "Local test wallet"
 npm test          # contract tests
+npm run e2e       # clicks through every feature in Chrome, against the test chain above
 npm run rehearse  # full run against live Ink state; sends nothing
+npm run rehearse:nft    # lock, sell and claim real NFTs on a copy of Ink
+npm run rehearse:stock  # loads a full machine on a copy of Ink with a throwaway key
 ```
 
 The bundled Foundry is for Windows. Elsewhere, install Foundry and have `forge` on PATH.
@@ -62,12 +65,20 @@ Until `web/public/deployment.json` exists, the published site is a preview: `web
 1. Copy `.env.example` to `.env`; add a key with a little ETH on Ink. Never commit `.env`.
 2. `npm run deploy` shows the plan. `npm run deploy -- --yes` sends 17 transactions.
 3. `npm run launch -- --yes` launches the coin on Hookit (0.0005 ETH plus gas).
-4. Copy `cards/cards.example.json` to `cards/cards.json`, list real cards, then `npm run stock -- --yes`.
-5. Send USDC to the machine address so it can pay sell-backs.
-6. Commit `web/public/deployment.json` and push. GitHub Actions publishes the site to inkgacha.fund.
-7. Optional: `npm run keeper` opens packs, collects fees and burns. Anyone can also do these from the site.
+4. `npm run locker -- --yes` deploys the NFT locker. It has no owner and no way to take an NFT out except by handing in its card.
+5. Send the prize NFTs to the deploy wallet. Copy `cards/cards.example.json` to `cards/cards.json`, list them with their values in USDC, then `npm run stock -- --yes`. It makes one card per NFT, locks the NFT behind it and loads the card. It can be run again if it stops halfway.
+6. Send USDC to the machine address: at least 85% of the highest card value. Run `npm run stock -- --yes` again to open the machine.
+7. `npm run pictures` saves the NFT pictures with the site, because public IPFS gateways refuse visitors.
+8. Commit `web/public` and push. GitHub Actions publishes the site to inkgacha.fund.
+9. Optional: `npm run keeper` opens packs, collects fees and burns. Anyone can also do these from the site.
 
-Each of the three scripts only shows its plan unless you add `--yes`.
+Each script only shows its plan unless you add `--yes`.
+
+Never call `redeem` on a card with an NFT behind it: it burns the card, and the NFT would stay locked for good. Claiming on the site sends the card to the locker instead.
+
+## The film
+
+`bash film/render.sh` draws the 46-second intro from `film/film.js` and makes its sound in `film/audio.py`. `bash film/web-assets.sh` exports the clips and pictures the site uses.
 
 ## Sources
 

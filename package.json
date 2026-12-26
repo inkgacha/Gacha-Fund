@@ -8,10 +8,15 @@
     "build": "node scripts/forge.mjs build",
     "test": "node scripts/forge.mjs test",
     "rehearse": "node scripts/rehearse.mjs",
+    "rehearse:nft": "node scripts/rehearse-nft.mjs",
+    "e2e": "node scripts/e2e.mjs",
+    "rehearse:stock": "node scripts/rehearse-stock.mjs",
     "local": "node scripts/local.mjs",
     "deploy": "node scripts/deploy.mjs",
     "launch": "node scripts/launch.mjs",
+    "locker": "node scripts/locker.mjs",
     "stock": "node scripts/stock.mjs",
+    "pictures": "node scripts/pictures.mjs",
     "keeper": "node scripts/keeper.mjs",
     "web": "npm --prefix web run dev"
   },
@@ -19,6 +24,8 @@
     "@noble/curves": "^2.5.2",
     "@openzeppelin/contracts": "^5.6.1",
     "forge-std": "github:foundry-rs/forge-std#v1.9.7",
+    "playwright-core": "^1.66.1",
+    "sharp": "^0.35.6",
     "viem": "^2.58.15"
   },
   "optionalDependencies": {

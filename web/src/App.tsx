@@ -1,8 +1,8 @@
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Abi } from 'viem';
-import { burnerAbi, gridAbi, rngAbi, vaultAbi } from './abi';
+import { burnerAbi, gridAbi, rngAbi, slabsAbi, vaultAbi } from './abi';
 import {
-  type Call, type Card, type Deployment, type Found, GRID, ODDS, type Seat, type Session, type State, TIERS, approve, chainOf, clientOf, connect,
+  type Call, type Card, type Deployment, type Found, type OwnCard, GRID, ODDS, type Seat, type Session, type State, TIERS, approve, chainOf, clientOf, connect,
   drandSignature, explain, loadDeployment, readState, roundTime, wallets, write,
 } from './chain';
 import { type Demo, PREVIEW, createDemo } from './demo';
@@ -11,9 +11,13 @@ import { coins, ether, short, span, units, usd } from './format';
 type Run = (key: string, steps: (say: (s: string) => void) => Promise<void>) => Promise<boolean>;
 type Ctx = { d: Deployment; s: State; you: Session | null; busy: string | null; step: string; preview: boolean; run: Run; send: (c: Call) => Promise<unknown>; allow: (to: `0x${string}`, n: bigint) => Promise<void>; ask: () => void };
 
-const HOLDER_COLORS = ['#2f6fb5', '#2c8f6b', '#e98225', '#6a4bc4', '#dd6b94', '#5d7480'];
+const HOLDER_COLORS = ['#2f7de0', '#1fae7c', '#ff8a2b', '#8a5bff', '#ff6fa3', '#19b5c9'];
 const holderColor = (a: string) => HOLDER_COLORS[Number((BigInt(a) * 2654435761n >> 24n) % BigInt(HOLDER_COLORS.length))];
 const same = (a?: string | null, b?: string | null) => !!a && !!b && a.toLowerCase() === b.toLowerCase();
+
+const KEY = 'inkgacha.wallet';
+const remembered = () => { try { return localStorage.getItem(KEY); } catch { return null; } };
+const remember = (name: string) => { try { if (name) localStorage.setItem(KEY, name); else localStorage.removeItem(KEY); } catch { /* private mode */ } };
 
 export function App() {
   const [d, setD] = useState<Deployment | null | undefined>();
@@ -70,14 +74,19 @@ export function App() {
       return false;
     } finally { setBusy(null); await refresh(); }
   };
-  const pick = async (w: Found) => {
-    setChoosing(false);
-    try {
-      const session = await connect(d!, w);
-      session.provider?.on?.('accountsChanged', () => setYou(null));
-      setYou(session);
-    } catch (e) { setNote({ bad: true, text: explain(e) }); }
-  };
+  const enter = useCallback(async (w: Found, quiet: boolean) => {
+    const session = await connect(d!, w, quiet);
+    session.provider?.on?.('accountsChanged', () => { connect(d!, w, true).then(setYou, () => setYou(null)); });
+    setYou(session);
+    remember(w.name);
+  }, [d]);
+  const pick = (w: Found) => { setChoosing(false); enter(w, false).catch((e) => setNote({ bad: true, text: explain(e) })); };
+  // Come back to the wallet used last time. Wallets announce themselves shortly after the page loads.
+  useEffect(() => {
+    if (!d || demo) return;
+    const t = setTimeout(() => { const w = wallets(d).find((x) => x.provider && x.name === remembered()); if (w) enter(w, true).catch(() => {}); }, 400);
+    return () => clearTimeout(t);
+  }, [d, demo, enter]);
   const ctx: Ctx | null = d && s && client ? {
     d, s, you, busy, step, run, ask: () => setChoosing(true),
     preview: !!demo,
@@ -87,23 +96,26 @@ export function App() {
 
   return (
     <>
+      <Sky />
       <a className="skip" href="#main">Skip to content</a>
       {demo && <p className="testbar preview"><b>Preview.</b> InkGacha is not open yet, all of this is pretend. Any INKGACHA for sale is fake.</p>}
       {!demo && s?.closed && <p className="testbar preview"><b>No cards yet.</b> The machine stays closed until they are loaded. Seats already cost their weekly fee.</p>}
       {d?.chainId === 31337 && <p className="testbar">Local test chain. USDC, coin and cards here are pretend.</p>}
+      {s && <Strip s={s} />}
       <header className="top">
-        <a className="brand" href="#/"><img src="./icon.svg" alt="" width="34" height="34" />InkGacha</a>
+        <a className="brand" href="#/"><img src="./icon.svg" alt="" width="40" height="40" />InkGacha</a>
         <nav aria-label="Main">
           <a href="#seats">Seats</a><a href="#cards">Cards</a><a href="#burn">Burn</a><a href="#/rules" aria-current={rules ? 'page' : undefined}>Rules</a>
           <a className="x" href="https://x.com/inkgachafund" target="_blank" rel="noreferrer" aria-label="InkGacha on X"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M18.24 2.25h3.31l-7.23 8.26 8.5 11.24h-6.65l-5.21-6.82-5.97 6.82H1.68l7.73-8.84L1.25 2.25h6.83l4.71 6.23zm-1.16 17.52h1.83L7.08 4.13H5.12z" /></svg></a>
         </nav>
-        {you ? <button className="wallet" onClick={() => setYou(null)} title="Disconnect">{short(you.address)}</button>
+        {you ? <button className="wallet" onClick={() => { setYou(null); remember(''); }} title="Disconnect">{short(you.address)}</button>
           : d && <button className="wallet" onClick={() => setChoosing(true)}>Connect wallet</button>}
       </header>
       <main id="main">
         {rules ? <Rules s={s} d={demo ? null : d ?? null} /> : !ctx ? <Loading failed={failed} retry={d ? refresh : load} /> : <Home {...ctx} failed={failed} />}
       </main>
       <footer>
+        <a className="brand" href="#/"><img src="./icon.svg" alt="" width="34" height="34" />InkGacha</a>
         <p>InkGacha runs on Ink. Its contracts have not been audited. A seat can cost you its whole deposit, and a pack is a game of chance.</p>
         <p>News: <a href="https://x.com/inkgachafund" target="_blank" rel="noreferrer">@inkgachafund on X</a></p>
       </footer>
@@ -146,14 +158,16 @@ function Home(x: Ctx & { failed: boolean }) {
       {x.failed && <p className="stale">Ink stopped answering. These numbers may be old.</p>}
       <section className="hero">
         <div className="lead">
-          <h1>256 capsules, one pot. <span>Fill it and anyone can turn the crank.</span></h1>
-          <p>Every capsule in the window is a seat. Seats pay a small weekly fee into the pot, the pot buys card packs, and the money from the cards buys the coin and burns it.</p>
+          <h1>256 capsules, one pot. <span>Anyone can turn the crank.</span></h1>
+          <p>Every capsule in the window is a seat. Seats pay a small weekly fee into the pot. When the pot covers a pack, any wallet can turn the crank and a card drops out.</p>
           <Seats x={x} picked={picked} setPicked={setPicked} />
         </div>
         <Machine x={x} picked={picked} toggle={toggle} />
       </section>
       <Yours x={x} />
+      <Tour />
       <Cards x={x} />
+      <YourCards x={x} />
       <Burn x={x} />
     </>
   );
@@ -180,8 +194,8 @@ function Machine({ x, picked, toggle }: { x: Ctx; picked: number[]; toggle: (id:
     if (!sig) throw new Error('The random draw is not published yet. Try again in a few seconds.');
     say('Opening the capsule');
     await x.send({ address: x.d.rng, abi: rngAbi as Abi, functionName: 'fulfill', args: [s.pending!.id, sig] });
-    say('Opened. Look in the tray below.');
-  });
+    say('Opened. Look in the tray.');
+  }).then((ok) => { if (ok) document.getElementById('cards')?.scrollIntoView(); });
   const collect = () => x.run('collect', async (say) => {
     const ids = s.seats.filter((t) => t.state === 'held').sort((a, b) => Number(b.tax - a.tax)).slice(0, 80).map((t) => BigInt(t.id));
     say('Collecting fees');
@@ -190,18 +204,17 @@ function Machine({ x, picked, toggle }: { x: Ctx; picked: number[]; toggle: (id:
   });
 
   return (
-    <div className="machine">
-      <div className="window" id="seats" role="group" aria-label="256 seats. Choose the ones you want.">
-        {s.seats.map((t) => <Capsule key={t.id} t={t} on={picked.includes(t.id)} mine={same(t.holder, x.you?.address)} click={() => toggle(t.id)} />)}
-      </div>
+    <div className={x.busy === 'pull' || x.busy === 'open' ? 'machine running' : 'machine'} id="seats">
+      <p className="sign" aria-hidden="true">InkGacha</p>
+      <div className="frame"><Bulbs /><Window x={x} picked={picked} toggle={toggle} /></div>
       <ul className="key">
-        <li><i className="cap" style={{ '--c': '#fbfbf8' } as never} />never sold</li>
+        <li><i className="cap" style={{ '--c': '#fff' } as never} />never sold</li>
         <li><i className="cap" style={{ '--c': HOLDER_COLORS[0] } as never} />held, coloured by holder</li>
         <li><i className="cap" style={{ '--c': '#f4c22b' } as never} />yours</li>
         <li><i className="cap falling" />price falling</li>
       </ul>
       <div className="panel">
-        <div className={ready && !s.pending ? 'dial ready' : 'dial'} style={{ '--turn': `${pct * 1.8}deg` } as never} aria-hidden="true"><i /></div>
+        <div className={x.busy === 'pull' ? 'dial turning' : ready && !s.pending && !s.closed ? 'dial ready' : 'dial'} aria-hidden="true"><i /></div>
         <div className="pot">
           <p className="amount"><b>{usd(s.pot)}</b> {s.pot >= s.packPrice * 2n ? `is enough for ${s.pot / s.packPrice} packs` : `of ${usd(s.packPrice)} for a pack`}</p>
           <div className="gauge" role="meter" aria-label="Pot" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pct)}><i style={{ width: `${pct}%` }} /></div>
@@ -216,10 +229,76 @@ function Machine({ x, picked, toggle }: { x: Ctx; picked: number[]; toggle: (id:
 
 const seatWords = (t: Seat, mine: boolean) => t.state === 'new' ? `never sold, ${usd(t.ask)}` : t.state === 'held' ? `${mine ? 'yours' : `held by ${short(t.holder!)}`}, ${usd(t.ask)}` : t.state === 'auction' ? `left behind, ${usd(t.ask)} and falling` : 'left behind, free';
 
-function Capsule({ t, on, mine, click }: { t: Seat; on: boolean; mine: boolean; click: () => void }) {
-  const color = mine ? '#f4c22b' : t.holder ? holderColor(t.holder) : '#fbfbf8';
-  const label = `Seat ${t.id + 1}, ${seatWords(t, mine)}`;
-  return <button type="button" className={`cap${t.state === 'auction' || t.state === 'free' ? ' falling' : ''}${on ? ' on' : ''}`} style={{ '--c': color, '--r': `${(t.id * 47) % 90 - 45}deg` } as never} aria-pressed={on} aria-label={label} title={label} onClick={click} />;
+/** The 256 seats: real buttons on top, 3D capsules drawn under them. Without WebGL the buttons draw themselves. */
+function Window({ x, picked, toggle }: { x: Ctx; picked: number[]; toggle: (id: number) => void }) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const [view, setView] = useState<ReturnType<typeof import('./scene').mountSeats> | null>(null);
+  const seats = x.s.seats, me = x.you?.address, shaking = x.busy === 'pull';
+  useEffect(() => {
+    let on = true, made: typeof view = null;
+    import('./scene').then((m) => { if (on && canvas.current) setView((made = m.mountSeats(canvas.current))); }).catch(() => {});
+    return () => { on = false; made?.stop(); };
+  }, []);
+  useEffect(() => { view?.show(seats.map((t) => ({ color: colorOf(t, me), on: picked.includes(t.id), falling: t.state === 'auction' || t.state === 'free' }))); }, [view, seats, picked, me]);
+  useEffect(() => { view?.shake(shaking); }, [view, shaking]);
+  return (
+    <div className={view ? 'window live' : 'window'} role="group" aria-label="256 seats. Choose the ones you want." onPointerLeave={() => view?.hover(-1)}>
+      <canvas ref={canvas} aria-hidden="true" />
+      {seats.map((t) => <Capsule key={t.id} t={t} on={picked.includes(t.id)} me={me} click={() => toggle(t.id)} hover={() => view?.hover(t.id)} />)}
+    </div>
+  );
+}
+
+const colorOf = (t: Seat, me?: string) => same(t.holder, me) ? '#f4c22b' : t.holder ? holderColor(t.holder) : '#ffffff';
+
+function Capsule({ t, on, me, click, hover }: { t: Seat; on: boolean; me?: string; click: () => void; hover: () => void }) {
+  const label = `Seat ${t.id + 1}, ${seatWords(t, same(t.holder, me))}`;
+  return <button type="button" className={`cap${t.state === 'auction' || t.state === 'free' ? ' falling' : ''}${on ? ' on' : ''}`} style={{ '--c': colorOf(t, me), '--r': `${(t.id * 47) % 90 - 45}deg` } as never} aria-pressed={on} aria-label={label} title={label} onClick={click} onPointerEnter={hover} />;
+}
+
+function Bulbs() {
+  return <div className="bulbs" aria-hidden="true">{['t', 'r', 'b', 'l'].map((side) => <span key={side} className={side}>{Array.from({ length: 13 }, (_, i) => <i key={i} style={{ animationDelay: `${(i % 4) * -0.25}s` }} />)}</span>)}</div>;
+}
+
+/** Capsules drifting behind the whole page. */
+function Sky() {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    let on = true, stop = () => {};
+    import('./scene').then((m) => { if (on && ref.current) stop = m.mountSky(ref.current); }).catch(() => {});
+    return () => { on = false; stop(); };
+  }, []);
+  return <canvas className="sky" ref={ref} aria-hidden="true" />;
+}
+
+/** The numbers of this moment, read from the chain. */
+function Strip({ s }: { s: State }) {
+  const taken = s.seats.filter((t) => t.holder).length;
+  return (
+    <dl className="strip">
+      <div><dt>Pot</dt><dd>{usd(s.pot)}</dd></div><div><dt>Seats taken</dt><dd>{taken} of 256</dd></div>
+      <div><dt>Cheapest seat</dt><dd>{usd(s.seats.reduce((a, t) => (t.ask < a ? t.ask : a), s.seats[0].ask))}</dd></div><div><dt>Waiting to burn</dt><dd>{usd(s.toBurn)}</dd></div>
+    </dl>
+  );
+}
+
+const STEPS = [
+  ['seat', 'Take a seat', 'You name its price. Anyone who pays that price can take it from you.'],
+  ['pot', 'Fill the pot', 'Each seat pays 5% of its price a week. Most of it lands in the pot.'],
+  ['crank', 'Turn the crank', 'Once the pot covers a pack, any wallet can buy one with it.'],
+  ['card', 'Get the card', 'A public random draw picks it. Seat holders buy it first, up to 15% off.'],
+  ['burn', 'Burn the coin', 'Card money buys INKGACHA and sends it where nobody can use it.'],
+];
+
+function Tour() {
+  return (
+    <section className="tour" id="tour">
+      <div className="head"><h2>See one full turn. <span>It takes 46 seconds.</span></h2><p>Seat, pot, crank, card, burn. The prices in the film are examples.</p></div>
+      <video controls preload="none" playsInline poster="./film/poster.webp" width="1280" height="720" aria-label="Intro film: how a turn of the machine works. Music and on-screen text, no speech."><source src="./film/intro.mp4" type="video/mp4" /></video>
+      <ol className="steps">{STEPS.map(([k, title, text]) => <li key={k}><img src={`./film/${k}.webp`} alt="" width="480" height="480" loading="lazy" /><h3>{title}</h3><p>{text}</p></li>)}</ol>
+      <a className="button" href="#/rules">Read the full rules</a>
+    </section>
+  );
 }
 
 // --------------------------------------------------------------------- seats
@@ -256,6 +335,7 @@ function Seats({ x, picked, setPicked }: { x: Ctx; picked: number[]; setPicked: 
         <label>Pay the fee ahead<select value={weeks} onChange={(e) => setWeeks(+e.target.value)}>{[1, 2, 4, 8, 12, 26].map((w) => <option key={w} value={w}>{w === 1 ? '1 week' : `${w} weeks`}</option>)}</select></label>
       </div>
       <p className="small" id="ph">Anyone can take the seat from you at this price. The fee is 5% of it a week: {usd(weekly)} per seat.</p>
+      {you && s.you && <p className="small">You have {usd(s.you.usdc)} USDC{s.you.eth === 0n ? ' and no ETH. Every step needs a little ETH on Ink for gas.' : ' on Ink.'}</p>}
       <button className="button big" disabled={!!x.busy || !chosen.length || ask === 0n || deposit === 0n || !!short_} aria-busy={x.busy === 'buy'}>
         {x.busy === 'buy' ? `${x.step}…` : !chosen.length ? 'Pick a seat' : !you ? `Connect to pay ${usd(total)}` : short_ ? `You need ${usd(total)}, you have ${usd(s.you!.usdc)}` : `Pay ${usd(total)}`}
       </button>
@@ -324,19 +404,65 @@ function Cards({ x }: { x: Ctx }) {
     <section className="cards" id="cards">
       <div className="head"><h2>In the tray</h2><p>Only seat holders can buy these. The price starts near full value and drops for {span(s.grace)}; more seats start you lower. After that, anyone can sell the card back to the machine.</p></div>
       {s.cards.length ? <div className="tray">{s.cards.map((c) => <CardView key={String(c.id)} x={x} c={c} />)}</div>
-        : <p className="empty">{s.closed ? 'No cards are loaded yet, so the crank does not turn. Seat money waits in the pot.' : 'The tray is empty. The next card lands here when someone turns the crank.'}</p>}
+        : <p className="empty"><i aria-hidden="true" />{s.closed ? 'No cards are loaded yet, so the crank does not turn. Seat money waits in the pot.' : 'The tray is empty. The next card lands here when someone turns the crank.'}</p>}
     </section>
+  );
+}
+
+/** Name and picture of the NFT behind a card: our own copy (npm run pictures), else its metadata. */
+function useMeta(id: bigint, uri: string) {
+  const [meta, setMeta] = useState<{ name?: string; image?: string }>({});
+  useEffect(() => {
+    let on = true;
+    const web = (u: string) => u.replace(/^ipfs:\/\//, 'https://gateway.pinata.cloud/ipfs/');
+    const json = async (u: string) => { const r = await fetch(u); if (!r.ok) throw new Error(u); return r.json(); };
+    (async () => {
+      try {
+        const m = await json(`cards/${id}.json`);
+        return { name: String(m.name), image: `cards/${m.image}` };
+      } catch {
+        if (!uri) return {};
+        const m = await json(web(uri));
+        return { name: typeof m.name === 'string' ? m.name : undefined, image: typeof m.image === 'string' && /^(https:|ipfs:|data:image\/)/.test(m.image) ? web(m.image) : undefined };
+      }
+    })().then((m) => { if (on) setMeta(m); }, () => {});
+    return () => { on = false; };
+  }, [id, uri]);
+  return meta;
+}
+
+/** Cards in the visitor's wallet. Sending one to the locker returns the NFT behind it. */
+function YourCards({ x }: { x: Ctx }) {
+  const cards = x.s.you?.cards ?? [];
+  if (!x.you || !cards.length) return null;
+  return (
+    <section className="cards mine" id="mine">
+      <div className="head"><h2>Your cards</h2><p>Claiming takes the NFT out of the locker and puts it in your wallet. The card stays behind in its place.</p></div>
+      <div className="tray">{cards.map((c) => <OwnCardView key={String(c.id)} x={x} c={c} />)}</div>
+    </section>
+  );
+}
+
+function OwnCardView({ x, c }: { x: Ctx; c: OwnCard }) {
+  const meta = useMeta(c.id, c.uri);
+  const name = meta.name ?? `Card ${c.id}`;
+  const claim = () => x.run(`claim${c.id}`, async (say) => {
+    say('Claiming the NFT');
+    await x.send({ address: x.d.slabs, abi: slabsAbi as Abi, functionName: 'safeTransferFrom', args: [x.you!.address, x.d.locker, c.id] });
+    say(`${name} is in your wallet.`);
+  });
+  return (
+    <article className="card">
+      {meta.image ? <img className="art" src={meta.image} alt={name} loading="lazy" /> : <Blot id={c.id} tier={0} />}
+      <h3>{name}</h3>
+      {c.locked ? <Act x={x} k={`claim${c.id}`} onClick={claim}>Claim the NFT</Act> : <p className="gate">No NFT is locked behind this card</p>}
+    </article>
   );
 }
 
 function CardView({ x, c }: { x: Ctx; c: Card }) {
   const { s } = x;
-  const [meta, setMeta] = useState<{ name?: string; image?: string }>({});
-  useEffect(() => {
-    if (!c.uri) return;
-    const web = (u: string) => u.replace(/^ipfs:\/\//, 'https://ipfs.io/ipfs/');
-    fetch(web(c.uri)).then((r) => r.json()).then((m) => setMeta({ name: typeof m.name === 'string' ? m.name : undefined, image: typeof m.image === 'string' && /^(https|ipfs):/.test(m.image) ? web(m.image) : undefined })).catch(() => {});
-  }, [c.uri]);
+  const meta = useMeta(c.id, c.uri);
   const left = c.opensAt - s.now;
   const sellable = left <= 0 && s.now < c.expiry;
   const key = `card${c.id}`;
@@ -345,7 +471,7 @@ function CardView({ x, c }: { x: Ctx; c: Card }) {
     await x.allow(x.d.vault, c.yourPrice!);
     say('Buying the card');
     await x.send({ address: x.d.vault, abi: vaultAbi as Abi, functionName: 'buy', args: [c.id] });
-    say('The card is yours. The money will buy the coin and burn it.');
+    say(c.locked ? 'The card is yours. Claim its NFT under Your cards.' : 'The card is yours. The money will buy the coin and burn it.');
   });
   const back = () => x.run(`back${c.id}`, async (say) => {
     say('Selling back');
@@ -357,7 +483,7 @@ function CardView({ x, c }: { x: Ctx; c: Card }) {
     <article className={`card t${c.tier}`}>
       {meta.image ? <img className="art" src={meta.image} alt={meta.name ?? `Card ${c.id}`} loading="lazy" /> : <Blot id={c.id} tier={c.tier} />}
       <h3>{meta.name ?? `Card ${c.id}`}</h3>
-      <p className="small">{TIERS[c.tier]}, listed at {usd(c.value)}</p>
+      <p className="small">{TIERS[c.tier]}, listed at {usd(c.value)}{c.locked && '. NFT locked'}</p>
       <div className="gauge" aria-hidden="true"><i style={{ width: `${done}%` }} /></div>
       <p className="small">{left > 0 ? `Lowest price ${usd(c.offer)} in ${span(left)}` : sellable ? `At its lowest price. The machine's offer ends in ${span(c.expiry - s.now)}` : `At its lowest price, ${usd(c.offer)}`}</p>
       {c.yourPrice !== null ? <Act x={x} k={key} disabled={(s.you?.usdc ?? 0n) < c.yourPrice} onClick={buy}>Buy for {usd(c.yourPrice)}</Act> : <p className="gate">{x.you ? 'Take a seat to buy it' : 'Connect to see your price'}</p>}
@@ -384,6 +510,19 @@ function Blot({ id, tier }: { id: bigint; tier: number }) {
 
 // ---------------------------------------------------------------------- burn
 
+/** Coins sinking into ink. Plays only on screen, and never with reduced motion. */
+function InkPool() {
+  const ref = useRef<HTMLVideoElement>(null);
+  useEffect(() => {
+    const v = ref.current!;
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const eye = new IntersectionObserver(([e]) => { if (e.isIntersecting) v.play().catch(() => {}); else v.pause(); });
+    eye.observe(v);
+    return () => eye.disconnect();
+  }, []);
+  return <video ref={ref} className="pool" src="./film/ink.mp4" poster="./film/ink.webp" muted loop playsInline preload="none" aria-hidden="true" tabIndex={-1} />;
+}
+
 function Burn({ x }: { x: Ctx }) {
   const { s } = x;
   const cool = s.lastBurnAt + 300 - s.now;
@@ -398,6 +537,7 @@ function Burn({ x }: { x: Ctx }) {
   });
   return (
     <section className="burn" id="burn">
+      <InkPool />
       <div>
         <h2>Card money buys the coin. <span>Then the coin is gone.</span></h2>
         <p>Every USDC from a sold card can do only one thing: buy INKGACHA on Hookit and send it to an address nobody can use. Anyone can set it off, up to {usd(s.maxPerBurn)} every five minutes.</p>
@@ -430,6 +570,8 @@ function Rules({ s, d }: { s: State | null; d: Deployment | null }) {
       <p>Which card comes out depends on a random number that drand, a public randomness network, publishes about 30 seconds after the crank turns. The contract checks drand's signature itself, so nobody who opens the capsule can change the outcome. If a tier is empty, the pack price goes back to the pot.</p>
       <table><caption>Pack odds</caption><thead><tr><th>Tier</th><th>Chance</th></tr></thead><tbody>{TIERS.map((t, i) => <tr key={t}><td>{t}</td><td>{ODDS[i]}%</td></tr>)}</tbody></table>
       <h2>Cards</h2>
+      {d && !d.locker && <p><b>Not live yet:</b> the NFT locker described here is built and tested, but it is not on Ink yet, and no cards are loaded.</p>}
+      <p>Each card stands for one NFT on Ink, from a collection InkGacha neither made nor speaks for. The NFT is locked in a contract that gives it only to whoever hands in the card. Claim it here with one transaction. NFT prices move, and the listed value is set by InkGacha, so compare it with the market before you buy.</p>
       <p>Only seat holders can buy a card, and its price falls for 12 hours. The discount has two parts, added together and capped at 15%:</p>
       <ul><li>time: 0% when the card lands, 15% after 12 hours</li><li>seats: 15% times your share of the 256 seats, right away</li></ul>
       <table><caption>Price of a $100 card</caption><thead><tr><th>Seats held</th><th>On arrival</th><th>After 3 h</th><th>After 6 h</th><th>After 12 h</th></tr></thead>
@@ -444,14 +586,14 @@ function Rules({ s, d }: { s: State | null; d: Deployment | null }) {
       </tbody></table>
       <h2>What you have to trust</h2>
       <ul>
-        <li>The owner decides which cards go in, what value they are listed at, and holds the real items behind them. A contract cannot check any of that.</li>
+        <li>The owner decides which cards go in and what value they are listed at. The machine itself does not check that an NFT is locked behind a card. This site shows "NFT locked" only when the locker contract confirms it.</li>
         <li>The owner can close the card machine, change pack prices and take unsold cards and cash out of it. If its cash runs out, cards cannot be sold back.</li>
         <li>The owner can pause seat sales and change the split of fees and sales, within limits in the grid contract.</li>
         <li>The owner can replace the card machine, with two days' notice onchain.</li>
         <li>The contracts give the owner no way to withdraw the pot, card money, seat deposits or seats' ETH. But the pot buys whatever packs the owner's machine sells, so bad packs would waste it.</li>
         <li>Nobody has audited the contracts.</li>
       </ul>
-      {d && <><h2>Contracts</h2><dl className="addr">{(['grid', 'vault', 'machine', 'slabs', 'rng', 'burner', 'coinDesk'] as const).map((k) => <div key={k}><dt>{{ grid: 'Seats', vault: 'Vault', machine: 'Card machine', slabs: 'Cards', rng: 'Draw', burner: 'Burner', coinDesk: 'Swap fees' }[k]}</dt><dd>{d.chainId === 57073 ? <a href={`https://explorer.inkonchain.com/address/${d[k]}`} rel="noreferrer">{d[k]}</a> : d[k]}</dd></div>)}</dl><p className="small">On {chainOf(d).name}.</p></>}
+      {d && <><h2>Contracts</h2><dl className="addr">{(['grid', 'vault', 'machine', 'slabs', 'rng', 'burner', 'coinDesk', 'locker'] as const).filter((k) => d[k]).map((k) => <div key={k}><dt>{{ grid: 'Seats', vault: 'Vault', machine: 'Card machine', slabs: 'Cards', rng: 'Draw', burner: 'Burner', coinDesk: 'Swap fees', locker: 'NFT locker' }[k]}</dt><dd>{d.chainId === 57073 ? <a href={`https://explorer.inkonchain.com/address/${d[k]}`} rel="noreferrer">{d[k]}</a> : d[k]}</dd></div>)}</dl><p className="small">On {chainOf(d).name}.</p></>}
     </article>
   );
 }

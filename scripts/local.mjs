@@ -3,7 +3,7 @@
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { createPublicClient, createTestClient, createWalletClient, encodeDeployData, encodeFunctionData, http, parseEther, parseUnits } from 'viem';
+import { createPublicClient, createTestClient, createWalletClient, encodeAbiParameters, encodeDeployData, encodeFunctionData, http, parseEther, parseUnits } from 'viem';
 import { foundry } from 'viem/chains';
 import { SETTINGS, INK, artifact, buildPlan, deploymentFile, root } from './plan.mjs';
 
@@ -53,7 +53,14 @@ const u = (n) => parseUnits(String(n), 6);
 await call(owner, a.coinDesk, 'HookitYield', 'launch', [encodeFunctionData({ abi: abi('MockHookit'), functionName: 'launch', args: ['InkGacha', 'INKGACHA'] })], parseEther('0.001'));
 const values = [40, 45, 52, 58, 61, 66, 70, 74, 90, 105, 120, 180, 240, 700, 2500];
 const tiers = [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 2, 2, 3, 4];
-await call(owner, a.slabs, 'InkSlab', 'safeMintBatch', [owner, values.map(() => ''), values.map((_, i) => ({ chainId: 0n, externalContract: 'Local test card', externalTokenId: `T-${i + 1}` }))]);
+const nft = await create('MockNFT');
+const lock = artifact('NftLocker');
+const locker = (await tx(owner, { data: encodeDeployData({ abi: lock.abi, bytecode: lock.bytecode, args: [a.slabs] }) })).contractAddress;
+await call(owner, a.slabs, 'InkSlab', 'safeMintBatch', [owner, values.map(() => ''), values.map((_, i) => ({ chainId: 31337n, externalContract: nft.toLowerCase(), externalTokenId: String(i + 1) }))]);
+for (let i = 1n; i <= values.length; i++) {
+  await call(owner, nft, 'MockNFT', 'mint', [owner, i]);
+  await call(owner, nft, 'MockNFT', 'safeTransferFrom', [owner, locker, i, encodeAbiParameters([{ type: 'uint256' }], [i])]);
+}
 await call(owner, a.slabs, 'InkSlab', 'setApprovalForAll', [a.machine, true]);
 await call(owner, a.machine, 'SlabMachine', 'deposit', [values.map((v, i) => ({ tokenId: BigInt(i + 1), value: u(v), rarity: tiers[i] }))]);
 await call(owner, usdc, 'MockUSDC', 'mint', [a.machine, u(5000)]);
@@ -72,6 +79,6 @@ await call(owner, hookit, 'MockHookit', 'earn', [], parseEther('0.64'));
 await test.setIntervalMining({ interval: 2 });
 
 fs.writeFileSync(path.join(root, 'web/public/deployment.local.json'), JSON.stringify(deploymentFile(foundry.id, a, {
-  usdc, hookitRouter: hookit, hookitFactory: hookit, usdcBridgeId: 3, block: 0, testAccount: you,
+  usdc, hookitRouter: hookit, hookitFactory: hookit, usdcBridgeId: 3, block: 0, locker, testAccount: you,
 }), null, 2));
 console.log(`Local InkGacha is up on http://127.0.0.1:8545. Test wallet ${you}. Start the site with: npm run web`);

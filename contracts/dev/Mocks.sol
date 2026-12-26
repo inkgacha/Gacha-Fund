@@ -3,6 +3,7 @@ pragma solidity ^0.8.28;
 
 // Local stand-ins for USDC and Hookit. For tests and `npm run local` only, never for a real chain.
 
+import {ERC721} from "@openzeppelin/contracts/token/ERC721/ERC721.sol";
 import {ERC20} from "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {Hop} from "../interfaces/IHookit.sol";
@@ -116,5 +117,19 @@ contract MockRNG {
         uint256[] memory n = new uint256[](1);
         n[0] = value;
         IConsumer(machine).randomNumberCallback(id, n);
+    }
+}
+
+/// @dev Refuses transfers made for someone else, like a collection with a strict transfer validator.
+contract MockNFT is ERC721 {
+    constructor() ERC721("Test Squad", "TEST") {}
+
+    function mint(address to, uint256 id) external {
+        _mint(to, id);
+    }
+
+    function _update(address to, uint256 id, address auth) internal override returns (address from) {
+        from = super._update(to, id, auth);
+        require(from == address(0) || msg.sender == from, "operator refused");
     }
 }

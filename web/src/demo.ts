@@ -10,7 +10,7 @@ const NOBODY = '0x0000000000000000000000000000000000000000' as Address;
 const ME = '0x00000000000000000000000000000000000000aa' as Address;
 const OTHERS = [0x1111n, 0x2222n, 0x3333n, 0x4444n].map((n) => `0x${(n * 0x1000100010001000100010001000100010001n).toString(16).padStart(40, '0').slice(-40)}` as Address);
 const at = `0x${'0'.repeat(39)}1` as Address;
-export const PREVIEW: Deployment = { chainId: 0, grid: at, slabs: at, machine: at, rng: at, vault: at, coinDesk: at, burner: at, usdc: at, testAccount: '0x9e1Ff00000000000000000000000000000000001' };
+export const PREVIEW: Deployment = { chainId: 0, grid: at, slabs: at, machine: at, rng: at, vault: at, coinDesk: at, burner: at, locker: at, usdc: at, testAccount: '0x9e1Ff00000000000000000000000000000000001' };
 
 const usdc = (n: number) => BigInt(Math.round(n * 1e6));
 const clock = () => Math.floor(Date.now() / 1000);
@@ -33,6 +33,7 @@ export function createDemo() {
   let pot = usdc(168.4), wallet = usdc(1000), yieldMine = 2_400_000_000_000_000n, toBurn = usdc(51.85), burned = 0n, lastBurnAt = 0;
   let nextCard = 4n, request = 0n;
   let pending: State['pending'] = null;
+  let bought: bigint[] = [];
   let cards = [[1n, 48, 0, 14], [2n, 110, 1, 7], [3n, 52, 0, 1]].map(([id, value, tier, age]) => ({ id: id as bigint, value: usdc(value as number), tier: tier as number, landed: start - (age as number) * HOUR }));
 
   const mine = () => BigInt(seats.filter((s) => s.holder === ME).length);
@@ -83,8 +84,9 @@ export function createDemo() {
     buy: (id: bigint) => {
       const c = cards.find((k) => k.id === id) ?? fail('This card is gone.');
       if (!mine()) fail('Only seat holders can do this.');
-      const p = price(c); pay(p); toBurn += p; cards = cards.filter((k) => k !== c);
+      const p = price(c); pay(p); toBurn += p; cards = cards.filter((k) => k !== c); bought = [...bought, id];
     },
+    safeTransferFrom: (_from: string, _to: string, id: bigint) => { bought = bought.filter((k) => k !== id); },
     sellback: ([id]: bigint[]) => { const c = cards.find((k) => k.id === id) ?? fail('This card is gone.'); toBurn += offer(c.value); cards = cards.filter((k) => k !== c); },
     buyAndBurn: () => {
       const spend = toBurn < usdc(100) ? toBurn : usdc(100), got = spend * 112_000n * 10n ** 12n;
@@ -105,10 +107,10 @@ export function createDemo() {
       return {
         now, seats: view, pot, inSeats: view.reduce((n, s) => n + (s.tax * 8n) / 10n, 0n), packPrice: PACK, percent: 85n, grace: 12 * HOUR, offerLength: 24 * HOUR, closed: false,
         cards: cards.map((c) => ({
-          id: c.id, value: c.value, tier: c.tier, offer: offer(c.value), expiry: c.landed + 24 * HOUR, opensAt: c.landed + 12 * HOUR, uri: '', yourPrice: you && mine() ? price(c) : null,
+          id: c.id, value: c.value, tier: c.tier, offer: offer(c.value), expiry: c.landed + 24 * HOUR, opensAt: c.landed + 12 * HOUR, uri: '', yourPrice: you && mine() ? price(c) : null, locked: true,
         })).sort((x, y) => y.expiry - x.expiry),
         pending, toBurn, burned, lastBurnAt, maxPerBurn: usdc(100), coin: at, ethToSeats: 205_000_000_000_000_000n,
-        you: you && { usdc: wallet, eth: 10n ** 17n, yieldEth: yieldMine },
+        you: you && { usdc: wallet, eth: 10n ** 17n, yieldEth: yieldMine, cards: bought.map((id) => ({ id, uri: '', locked: true })) },
       };
     },
   };

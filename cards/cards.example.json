@@ -1,9 +1,3 @@
 [
-  {
-    "uri": "ipfs://REPLACE/metadata.json",
-    "issuer": "PSA",
-    "certificate": "00000000",
-    "valueUsdc": 60,
-    "tier": "common"
-  }
+  { "nft": "0xe4e5d5170ba5cae36d1876893d4b218e8ed19c91", "tokenId": "0", "valueUsdc": 40, "tier": "common" }
 ]
